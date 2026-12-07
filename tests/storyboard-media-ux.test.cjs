@@ -9,7 +9,9 @@ test('图片制作：确认门禁、候选选用、未知状态与幂等恢复',
   const page=await browser.newPage({viewport:{width:1280,height:900}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   try {
-    await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:fs.readFileSync('app/static/storyboard.html','utf8').replace(/<script[\s\S]*?<\/script>/g,'')}));
+    await page.route('**/*',route=>new URL(route.request().url()).pathname.startsWith('/media/')?
+      route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="9"/>'}):
+      route.fulfill({contentType:'text/html',body:fs.readFileSync('app/static/storyboard.html','utf8').replace(/<script[\s\S]*?<\/script>/g,'')}));
     await page.goto('http://localhost/storyboard');
     await page.addStyleTag({content:fs.readFileSync('app/static/storyboard.css','utf8')});
     await page.evaluate(()=>{
@@ -27,6 +29,7 @@ test('图片制作：确认门禁、候选选用、未知状态与幂等恢复',
     });
     await page.addScriptTag({content:fs.readFileSync('app/static/storyboard-media.js','utf8')});
     await page.evaluate(async()=>{StoryboardMedia.setProfiles([{id:'im',version:1,config:{name:'图像测试',model:'image',purpose:'image',adapter:'openai_images'}}]);await StoryboardMedia.refresh();});
+    assert.equal(await page.locator('#monitor-empty').textContent(), '尚未选用首帧');
     assert.equal(await page.locator('#generate-image').isDisabled(),true);
     await page.evaluate(()=>{current.confirmed=true;StoryboardMedia.availability();});
     await page.locator('#image-profile').selectOption('im:1');
@@ -82,6 +85,26 @@ test('图片制作：确认门禁、候选选用、未知状态与幂等恢复',
     await page.evaluate(async()=>{dirty=false;current.confirmed=true;await StoryboardMedia.refresh();});
     assert.equal(await page.locator('#generate-image').isDisabled(),false,'确认新版本后可继续制作');
     assert.equal(await page.locator('#frame-prompt').isDisabled(),false);
+    await page.evaluate(async()=>{
+      testRuns=[
+        {version:2,shot_key:'shot-1',frame_role:'first',selected:true,media_url:'/media/current.png'},
+        {version:2,shot_key:'shot-1',frame_role:'key',selected:true,media_url:'/media/key.png'},
+        {version:1,shot_key:'shot-1',frame_role:'last',selected:true,media_url:'/media/history.png'},
+        {version:2,shot_key:'shot-2',frame_role:'last',selected:false,media_url:'/media/candidate.png'},
+      ];
+      await StoryboardMedia.refresh();
+    });
+    assert.match(await page.locator('#monitor-image').getAttribute('src'), /current\.png$/);
+    await page.getByRole('button',{name:'关键帧',exact:true}).click();
+    assert.match(await page.locator('#monitor-image').getAttribute('src'), /key\.png$/);
+    await page.getByRole('button',{name:'尾帧',exact:true}).click();
+    assert.equal(await page.locator('#monitor-empty').textContent(), '尚未选用尾帧');
+    assert.equal(await page.locator('#monitor-image').count(),0);
+    await page.evaluate(()=>{selected=1;StoryboardMedia.render();});
+    assert.equal(await page.locator('#monitor-image').count(),0);
+    await page.evaluate(()=>{selected=0;project.id='other';StoryboardMedia.render();});
+    await page.getByRole('button',{name:'首帧',exact:true}).click();
+    assert.equal(await page.locator('#monitor-image').count(),0);
     await page.setViewportSize({width:390,height:844});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     assert.deepEqual(errors,[]);

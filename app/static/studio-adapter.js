@@ -20,6 +20,8 @@
       const select=index=>{groups.forEach((g,i)=>{g.slice(1).forEach(n=>{if(n)n.hidden=i!==index;});tabs.children[i].setAttribute('aria-pressed',String(i===index));});};
       groups.forEach((g,i)=>{const button=document.createElement('button');button.type='button';button.textContent=g[0];button.onclick=()=>select(i);tabs.append(button);});
       board.querySelector('.shot-workspace')?.before(tabs);select(0);
+      const monitorMedia=document.getElementById('monitor-media-actions');
+      if(monitorMedia){monitorMedia.hidden=false;monitorMedia.onclick=()=>{window.StoryboardMedia?.openMonitorMedia();select(2);tabs.children[2].focus();};}
       workspace.addEventListener('invalid',e=>{const index=groups.findIndex(g=>g.slice(1).some(n=>n?.contains(e.target)));if(index>=0)select(index);},true);
       workspace.addEventListener('framepilot:show-shot',()=>select(0));
     }

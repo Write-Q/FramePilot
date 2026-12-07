@@ -112,13 +112,17 @@ async function openBoard(identity, version) {
   renderShots(); renderEditor(); await showReview(); await window.StoryboardReview?.refresh(); await window.StoryboardMedia?.refresh(); await window.StoryboardVideo?.refresh(); availability();
 }
 function renderShots() {
-  $('shots').replaceChildren();
+  const strip=$('shots');
+  const focused=strip.contains(document.activeElement);
+  strip.replaceChildren();
+  $('sequence-duration').textContent=`${draft.shots.length} 镜 · ${(draft.shots.reduce((sum,shot)=>sum+shot.duration_ms,0)/1000).toFixed(1)} 秒`;
   draft.shots.forEach((shot,index)=>{
     const button=node('button',undefined,'shot-card'); button.type='button'; button.setAttribute('aria-pressed',String(selected===index));
     button.append(node('strong',`${String(index+1).padStart(2,'0')} / ${shot.shot_size||'景别待定'} · ${shot.duration_ms/1000}s`),node('span',shot.purpose),node('span',shot.action));
     const thumb=window.StoryboardMedia?.thumbnail(shot.key);if(thumb)button.append(thumb);
-    button.onclick=()=>{if(!$('shot-form').reportValidity())return;selected=index;renderShots();renderEditor();availability();}; $('shots').append(button);
+    button.onclick=()=>{if(!$('shot-form').reportValidity())return;selected=index;renderShots();renderEditor();availability();}; strip.append(button);
   });
+  if(focused)strip.children[selected]?.focus({preventScroll:true});
 }
 const sections=[
   ['叙事与表演', [['scene_key','所属场次','scene'],['duration_ms','规划时长（秒）','seconds'],['source_quote','剧本原文依据','text'],['purpose','本镜叙事任务','text'],['action','可见动作与表演','text'],['characters','画面人物（顿号分隔）','names'],['creative_notes','表达细化与待确认项','text']]],

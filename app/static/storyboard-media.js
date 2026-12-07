@@ -1,6 +1,6 @@
 'use strict';
 window.StoryboardMedia = (() => {
-  let runs=[], loadedFor='', context='', imageProfiles=[];
+  let runs=[], loadedFor='', context='', imageProfiles=[], monitorRole='first';
   const roles={first:'首帧',key:'关键帧',last:'尾帧'};
   const labels={queued:'等待生成服务处理',running:'正在生成',succeeded:'已生成',failed:'生成失败',unknown:'结果未知',cancelled:'已取消'};
   const endpoint=()=>boardUrl()+'/media-runs';
@@ -55,7 +55,36 @@ window.StoryboardMedia = (() => {
       if(run.status==='running')action('标记结果未知','abandon');
       candidates.append(card);
     }
+    renderMonitor();
     availability();
+  }
+  function renderMonitor() {
+    const visual=$('monitor-visual'), empty=$('monitor-empty'), active=shot();
+    const ratio=draft?.aspect_ratio||'16:9';
+    $('monitor-matte').dataset.ratio=ratio;
+    $('monitor-aspect').textContent=ratio;
+    $('monitor-heading').textContent=active?`镜头 ${String(selected+1).padStart(2,'0')}`:'镜头画面';
+    for(const button of document.querySelectorAll('[data-monitor-role]'))button.setAttribute('aria-pressed',String(button.dataset.monitorRole===monitorRole));
+    const run=active&&loadedFor===identity()?runs.find(item=>item.shot_key===active.key&&item.frame_role===monitorRole&&item.version===current?.version&&item.selected):null;
+    const alt=`${active?.key} · 已选${roles[monitorRole]}`;
+    const existing=visual.firstElementChild;
+    if(run?.media_url&&existing?.dataset.mediaUrl===run.media_url&&existing.alt===alt)return;
+    const next=image(run?.media_url,alt);
+    visual.replaceChildren();
+    empty.textContent=`尚未选用${roles[monitorRole]}`;
+    empty.hidden=Boolean(next);
+    if(next){
+      next.id='monitor-image';
+      next.dataset.mediaUrl=run.media_url;
+      next.loading='eager';
+      next.addEventListener('error',()=>{
+        if(visual.firstElementChild!==next)return;
+        next.remove();
+        empty.textContent=`无法显示已选${roles[monitorRole]}，请到图片素材查看记录。`;
+        empty.hidden=false;
+      },{once:true});
+      visual.append(next);
+    }
   }
   function availability() {
     const pending=current&&readMemory(pendingKey()), ready=editable()&&loadedFor===identity();
@@ -91,6 +120,14 @@ window.StoryboardMedia = (() => {
     return run?image(run.media_url,key+' 已选首帧'):null;
   }
   $('frame-role').onchange=render;
+  for(const button of document.querySelectorAll('[data-monitor-role]'))button.onclick=()=>{
+    monitorRole=button.dataset.monitorRole;renderMonitor();
+  };
+  function openMonitorMedia() {
+    if(!current||readMemory(pendingKey()))return;
+    $('frame-role').value=monitorRole;
+    render();
+  }
   $('image-profile').onchange=()=>{$('image-size').value=suggestedSize();availability();};
   $('frame-prompt').oninput=()=>memory(promptKey(),$('frame-prompt').value);
   $('refresh-media').onclick=()=>busy(refresh);
@@ -125,5 +162,5 @@ window.StoryboardMedia = (() => {
   };
   $('image-config-adapter').onchange();
   const firstFrameSelected=key=>loadedFor===identity()&&runs.some(r=>r.shot_key===key&&r.version===current?.version&&r.selected&&r.applicable&&r.frame_role==='first');
-  return {setProfiles,availability,render,refresh,thumbnail,firstFrameSelected};
+  return {setProfiles,availability,render,refresh,thumbnail,firstFrameSelected,openMonitorMedia};
 })();

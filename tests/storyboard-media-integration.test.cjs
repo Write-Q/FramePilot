@@ -19,6 +19,8 @@ test('真实工作台：图片排队、生成、选用与版本隔离',{timeout:
     await page.goto(base+'/storyboard?project='+project.id);
     await page.waitForFunction(()=>window.StoryboardMedia&&document.getElementById('board-state').textContent.includes('已确认'));
     await page.waitForFunction(()=>!document.body.classList.contains('busy'));
+    assert.equal(await page.locator('#monitor-empty').textContent(),'尚未选用首帧');
+    assert.ok(await page.evaluate(()=>document.querySelector('#studio-workspace').getBoundingClientRect().right<document.querySelector('#assistant-panel').getBoundingClientRect().left));
     await page.getByRole('button',{name:'图片素材',exact:true}).click();
     await page.locator('#image-config-details > summary').click();
     await page.locator('#image-config-adapter').selectOption('openai_images');
@@ -41,6 +43,16 @@ test('真实工作台：图片排队、生成、选用与版本隔离',{timeout:
     }
     await page.getByRole('button',{name:'选用此图',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('#shots img')?.naturalWidth>0);
+    await page.getByRole('button',{name:'镜头',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('#monitor-image')?.naturalWidth===16);
+    assert.ok(await page.evaluate(()=>document.querySelector('.shot-monitor').getBoundingClientRect().bottom<document.querySelector('.shot-list').getBoundingClientRect().top));
+    fs.mkdirSync('.runtime/storyboard-media-qa',{recursive:true});
+    await page.screenshot({path:'.runtime/storyboard-media-qa/monitor-desktop.png'});
+    await page.getByRole('button',{name:'尾帧',exact:true}).click();
+    assert.equal(await page.locator('#monitor-empty').textContent(),'尚未选用尾帧');
+    await page.getByRole('button',{name:'查看图片素材',exact:true}).click();
+    assert.equal(await page.locator('#frame-role').inputValue(),'last');
+    await page.locator('#frame-role').selectOption('first');
     assert.equal(await page.locator('#media-candidates img').evaluate(img=>img.naturalWidth),16);
     const result=await (await page.request.get(base+url+'/media-runs?version=1')).json();
     assert.equal(result.runs.length,1);assert.equal(result.runs[0].status,'succeeded');assert.equal(result.runs[0].selected,true);
@@ -53,6 +65,10 @@ test('真实工作台：图片排队、生成、选用与版本隔离',{timeout:
     await page.locator('#media-panel').screenshot({path:'.runtime/storyboard-media-qa/desktop.png'});
     await page.setViewportSize({width:390,height:844});
     await page.getByRole('button',{name:'工作区',exact:true}).click();
+    await page.getByRole('button',{name:'镜头',exact:true}).click();
+    await page.getByRole('button',{name:'首帧',exact:true}).click();
+    await page.locator('.shot-monitor').screenshot({path:'.runtime/storyboard-media-qa/monitor-mobile.png'});
+    await page.getByRole('button',{name:'查看图片素材',exact:true}).click();
     await page.locator('#media-panel').screenshot({path:'.runtime/storyboard-media-qa/mobile.png'});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
     await page.locator('#edit-title').fill('钥匙交接第二版');
@@ -64,6 +80,8 @@ test('真实工作台：图片排队、生成、选用与版本隔离',{timeout:
     assert.match(await page.locator('#media-candidates').textContent(),/历史记录/);
     assert.equal(await page.locator('#media-candidates button').first().isDisabled(),true);
     assert.equal(await page.locator('#shots img').count(),0);
+    await page.getByRole('button',{name:'镜头',exact:true}).click();
+    assert.equal(await page.locator('#monitor-image').count(),0);
     assert.equal(await page.locator('#generate-image').isDisabled(),true);
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}

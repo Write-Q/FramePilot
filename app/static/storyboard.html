@@ -1,6 +1,6 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>分镜工作台 · FramePilot</title><link rel="stylesheet" href="/static/storyboard.css"><script defer src="/static/presentation.js"></script><script defer src="/static/model-picker.js"></script><script defer src="/static/storyboard.js"></script><script defer src="/static/storyboard-review.js"></script><script defer src="/static/storyboard-media.js"></script><script defer src="/static/storyboard-video.js"></script><link rel="stylesheet" href="/static/studio-ui.css"><link rel="stylesheet" href="/static/studio-workspaces.css"><script defer src="/static/studio-ui.js"></script><script defer src="/static/studio-adapter.js"></script></head>
-<body>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>分镜工作台 · FramePilot</title><link rel="stylesheet" href="/static/storyboard.css"><script defer src="/static/presentation.js"></script><script defer src="/static/model-picker.js"></script><script defer src="/static/storyboard.js"></script><script defer src="/static/storyboard-review.js"></script><script defer src="/static/storyboard-media.js"></script><script defer src="/static/storyboard-video.js"></script><link rel="stylesheet" href="/static/studio-ui.css"><link rel="stylesheet" href="/static/studio-workspaces.css"><script defer src="/static/studio-ui.js"></script><script defer src="/static/studio-adapter.js"></script><link rel="stylesheet" href="/static/storyboard-monitor.css"></head>
+<body class="storyboard-page">
 <header><div><a class="brand" href="/">FRAMEPILOT / PRODUCTION STUDIO</a><h1>把故事，落到每一镜。</h1><p>文字分镜 · 画面、动作与声音的制作计划</p></div><nav aria-label="工作台导航"><a href="/">编剧工作台 ↗</a><a id="editing-link" href="/editing" hidden>后期成片 ↗</a><span class="stage">02 / 分镜</span></nav></header>
 <main>
 <aside class="sidebar">
@@ -10,10 +10,20 @@
 <section class="panel"><div class="row"><span class="eyebrow">运行记录</span><button id="refresh-runs" class="text-button" type="button">刷新</button></div><p id="run-count" class="hint">尚未载入项目。</p><div id="runs"></div></section>
 </aside>
 <section class="workspace"><div id="message" role="status" aria-live="polite">先在编剧工作台确认剧本，再来安排镜头。</div><p id="error" role="alert" hidden></p>
-<div id="empty" class="empty panel"><span class="film-mark" aria-hidden="true">01 ─── 02 ─── 03</span><h2>每个镜头，都有叙事任务。</h2><p>从已确认的故事出发，规划画面与表演。<br>生成草案后，在这里逐镜调整、检查和确认。</p><p class="hint">确认文字分镜后，可逐镜制作图片候选；视频生成待接入服务。</p></div>
+<div id="empty" class="empty panel"><h2>暂无分镜</h2><p>载入已确认的剧本并生成分镜草案，开始逐镜编辑。</p><p class="hint">确认文字分镜后，可为镜头制作图片和视频。</p></div>
 <section id="board" hidden>
 <div class="board-top panel"><div class="row"><div class="board-heading"><span class="eyebrow">STORYBOARD / 镜头清单</span><h2 id="board-title"></h2></div><span id="board-version" class="version"></span></div><div class="pair selectors"><div><label for="board-series">分镜方案</label><select id="board-series"></select></div><div><label for="history-version">版本</label><select id="history-version"></select></div></div><p id="board-state" class="status"></p><p id="board-stats" class="hint"></p><label for="edit-title">方案标题</label><input id="edit-title" maxlength="200"><div class="row actions"><button id="save-board" type="button" disabled>保存新版本</button><button id="download-board" type="button" class="secondary">导出 JSON</button><span id="dirty-state" class="hint">已保存</span></div><details><summary>来源与生成记录</summary><pre id="provenance"></pre></details></div>
-<div class="shot-workspace"><section class="shot-list panel"><div class="row"><h3>镜头</h3><button id="add-shot" class="text-button" type="button">＋ 加镜头</button></div><div id="shots"></div></section><section class="shot-editor panel"><div class="row"><h3 id="editor-heading">镜头详情</h3><div class="row"><button id="move-up" type="button" class="text-button" aria-label="镜头上移">↑</button><button id="move-down" type="button" class="text-button" aria-label="镜头下移">↓</button><button id="delete-shot" type="button" class="text-button danger">删除</button></div></div><form id="shot-form"><div id="shot-fields"></div></form></section></div>
+<div class="shot-workspace">
+<div class="shot-deck">
+<section class="shot-monitor" aria-label="镜头监视器">
+<div class="monitor-toolbar"><h3 id="monitor-heading">镜头画面</h3><div class="monitor-roles" role="group" aria-label="预览帧位置"><button type="button" data-monitor-role="first" aria-pressed="true">首帧</button><button type="button" data-monitor-role="key" aria-pressed="false">关键帧</button><button type="button" data-monitor-role="last" aria-pressed="false">尾帧</button></div></div>
+<div class="monitor-stage"><div class="monitor-matte" id="monitor-matte"><div id="monitor-visual"></div><p id="monitor-empty" role="status">尚未选用首帧</p></div></div>
+<div class="monitor-footer"><span id="monitor-aspect"></span><button type="button" id="monitor-media-actions" hidden>查看图片素材</button></div>
+</section>
+<section class="shot-list panel"><div class="row"><h3>镜头序列</h3><span id="sequence-duration" class="hint"></span><button id="add-shot" class="text-button" type="button">＋ 加镜头</button></div><div id="shots"></div></section>
+</div>
+<section class="shot-editor panel"><div class="row"><h3 id="editor-heading">镜头详情</h3><div class="row"><button id="move-up" type="button" class="text-button" aria-label="镜头上移">↑</button><button id="move-down" type="button" class="text-button" aria-label="镜头下移">↓</button><button id="delete-shot" type="button" class="text-button danger">删除</button></div></div><form id="shot-form"><div id="shot-fields"></div></form></section>
+</div>
 <section class="panel" id="model-review-panel" aria-labelledby="model-review-heading">
 <span class="eyebrow">TEXT REVIEW / 独立文字审核</span><h2 id="model-review-heading">对照剧本，检查文字分镜。</h2>
 <p class="hint">点击后单独调用一次审核模型，可能产生费用。只检查已保存的文字计划；报告供人工判断，不会自动改稿或确认分镜，也不代表后续图片、视频质量通过。</p>

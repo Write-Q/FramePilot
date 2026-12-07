@@ -1,0 +1,81 @@
+body.storyboard-page{
+  --green:#a93729;--line:#ddd8cf;--muted:#68635b;--ink:#25231f;
+  color:var(--ink);background:#ebe7df;
+}
+body.storyboard-page #studio-root{
+  --studio-ink:#25231f;--studio-muted:#68635b;--studio-line:#ddd8cf;--studio-accent:#a93729;
+  background:#f8f6f1;
+}
+.storyboard-page #studio-nav,.storyboard-page .studio-mobile-tabs{background:#f8f6f1}
+.storyboard-page .studio-stages{background:#ebe7e0}
+.storyboard-page #studio-nav .studio-stage[aria-current=page]{color:#8e3025}
+.storyboard-page #studio-root #studio-workspace{background:#f8f6f1;color:var(--ink);container-type:inline-size}
+.storyboard-page #assistant-panel{background:#efebe4;color:var(--ink)}
+.storyboard-page #studio-separator{background:#f0ece5}
+.storyboard-page #studio-separator::after{background:#b8aba0}
+.storyboard-page #studio-root .studio-send:not(:disabled){background:#a93729;border-color:#a93729}
+.storyboard-page .studio-context-stage,.storyboard-page .studio-message-user .studio-message-text{background:#e7dfd4;color:#473b34}
+.storyboard-page #studio-root .studio-mobile-tabs button[aria-pressed=true]{background:#f0dcd3;color:#802d24}
+.storyboard-page .studio-workspace-heading{padding-bottom:0}
+.storyboard-page .studio-workspace-heading h1{font:650 25px/1.35 "Microsoft YaHei","Segoe UI",sans-serif;color:var(--ink)}
+.storyboard-page #studio-workspace main{padding-top:14px}
+.storyboard-page .studio-tools{margin-bottom:10px;padding-bottom:5px}
+.storyboard-page #message{border:0;background:#eee9df;color:#5b5045;padding:8px 12px;margin:0 0 13px}
+.storyboard-page .empty.panel{background:#ede9e1;border:1px solid #e0dad0;border-radius:12px;min-height:230px;padding:20px}
+.storyboard-page .workspace h2{font-family:inherit}
+.storyboard-page .board-top{padding-bottom:12px;margin-bottom:8px}
+.storyboard-page #board-title{margin:0}
+.storyboard-page .board-top .version{font:600 12px/1.5 "Segoe UI",sans-serif;color:#655b50;background:#eae5da;border-radius:4px;padding:3px 8px}
+.storyboard-page .board-top .selectors{max-width:none}
+.storyboard-page .board-top .status,.storyboard-page .board-top .hint{margin-block:5px}
+.storyboard-page .studio-stage-tabs{margin-bottom:16px}
+.storyboard-page .studio-stage-tabs button{padding-block:9px}
+.storyboard-page #board input,.storyboard-page #board textarea,.storyboard-page #board select{border-color:#d7d0c4}
+.storyboard-page #board button.secondary:hover:not(:disabled),.storyboard-page #board .text-button:hover:not(:disabled){background:#f1dfd6;color:#7c2f25}
+.storyboard-page .shot-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+.storyboard-page .shot-deck,.storyboard-page .shot-editor{min-width:0}
+.storyboard-page .shot-monitor{background:#1b1e23;color:#eeeae3;border-radius:10px;overflow:hidden}
+.storyboard-page .monitor-toolbar,.storyboard-page .monitor-footer{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;padding:8px 12px}
+.storyboard-page .monitor-toolbar h3{font-size:13px;font-weight:600}
+.storyboard-page .monitor-roles{display:flex;gap:2px;padding:2px;border-radius:6px;background:#31353d}
+.storyboard-page .shot-monitor button{background:transparent;border:0;color:#dedfe2;border-radius:5px;padding:4px 10px;white-space:nowrap;min-height:30px}
+.storyboard-page .shot-monitor button:hover{background:#3d424c;color:#fff}
+.storyboard-page .shot-monitor button[aria-pressed=true]{background:#555c67;color:white}
+.storyboard-page #studio-root .shot-monitor :focus-visible{outline-color:#c0daff;outline-offset:1px}
+.storyboard-page .monitor-stage{display:flex;justify-content:center;padding:0 12px}
+.storyboard-page .monitor-matte{position:relative;display:grid;place-items:center;width:100%;max-width:736px;aspect-ratio:16/9;background:#282c33;border:1px solid #3e444e}
+.storyboard-page .monitor-matte[data-ratio="9:16"]{aspect-ratio:9/16;max-width:218px}
+.storyboard-page .monitor-matte[data-ratio="1:1"]{aspect-ratio:1;max-width:390px}
+.storyboard-page #monitor-visual{position:absolute;inset:0}
+.storyboard-page #monitor-image{display:block;width:100%;height:100%;object-fit:contain}
+.storyboard-page #monitor-empty{margin:12px;color:#e0dcd6;text-align:center;font-size:13px}
+.storyboard-page .monitor-footer{font:12px/1.5 ui-monospace,Consolas,monospace;color:#c9c8c4}
+.storyboard-page #monitor-media-actions{font-family:"Microsoft YaHei","Segoe UI",sans-serif;border:1px solid #656a76}
+.storyboard-page .shot-workspace .shot-list{position:static;max-height:none;overflow:visible;border:0;padding:0;margin:14px 0 0}
+.storyboard-page .shot-list>.row{padding:0 0 5px}
+.storyboard-page .shot-list>.row .hint{margin-left:auto}
+.storyboard-page .shot-list #shots{display:flex;gap:6px;overflow-x:auto;padding:5px 3px 8px;scroll-padding:3px}
+.storyboard-page .shot-list #shots:has(>.shot-card:only-child)>.shot-card{flex-grow:0}
+.storyboard-page .shot-list .shot-card{position:relative;flex:1 0 120px;min-width:0;max-width:200px;min-height:60px;padding:8px 9px;margin:0;border:1px solid #ded8ce;border-radius:5px;background:#f0ece4;color:#322d29;box-shadow:none}
+.storyboard-page .shot-list .shot-card:hover{background:#ece2d9}
+.storyboard-page .shot-list .shot-card[aria-pressed=true]{border-color:#a93729;background:#f1dcd2;color:#78291f}
+.storyboard-page .shot-list .shot-card span{margin:3px 0 0;line-height:1.45;color:#65584d;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.storyboard-page .shot-card img{margin:5px 0 0}
+.storyboard-page .shot-editor{padding-top:12px;border-top:1px solid #ddd8cf}
+@container (min-width: 840px){
+ .storyboard-page .shot-workspace{grid-template-columns:minmax(0,1fr) minmax(285px,36%);gap:21px}
+ .storyboard-page .shot-editor{padding:0 0 0 16px;border-top:0;border-left:1px solid #ddd8cf}
+}
+@media(min-width:1024px){
+ .storyboard-page #studio-root:not(.studio-assistant-collapsed){grid-template-columns:minmax(0,1fr) 8px var(--assistant-width)}
+ .storyboard-page #studio-root:not(.studio-assistant-collapsed) #studio-workspace{grid-column:1}
+ .storyboard-page #studio-root #assistant-panel{grid-column:3}
+ .storyboard-page #studio-separator{border-left:0;border-right:1px solid var(--studio-line)}
+}
+@media(max-width:760px){
+ .storyboard-page .monitor-stage{padding-inline:8px}
+ .storyboard-page .shot-list #shots .shot-card{flex-basis:116px}
+}
+@media(pointer:coarse){
+ .storyboard-page .shot-monitor button{min-height:44px}
+}
