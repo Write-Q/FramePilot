@@ -42,6 +42,7 @@ window.StoryboardVideo = (() => {
     $('refresh-videos').disabled=working||!current;
     if(loadedFor!==identity()) {
       $('video-runs').replaceChildren();
+      window.StoryboardSemanticReview?.reset($('semantic-review'));
       if(historyFailureFor!==identity())$('video-runs-status').textContent=current?'请刷新当前分镜的视频记录。':'载入分镜后可查看视频记录。';
     }
     for(const button of $('video-runs').querySelectorAll('button')) {
@@ -52,6 +53,7 @@ window.StoryboardVideo = (() => {
       if(button.dataset.videoAction==='note')button.textContent=pending?'恢复上次人工结论':'保存人工结论';
     }
     for(const input of $('video-runs').querySelectorAll('[data-video-field]'))input.disabled=working||!canSelect()||input.dataset.selectable!=='true'||pendingActions.has(input.dataset.pendingKey);
+    window.StoryboardSemanticReview?.availability();
   }
   const seconds=value=>Number.isFinite(value)?(value/1000).toFixed(3):'未知';
   const contentLabels={pending:'待人工审核',reviewed:'人工已审阅',needs_revision:'需修改'};
@@ -215,6 +217,8 @@ window.StoryboardVideo = (() => {
       if(run.external_id){const detail=node('details');detail.append(node('summary','服务任务编号'),node('p',run.external_id));article.append(detail);}
       $('video-runs').append(article);
     }
+    const shownFor = identity();
+    window.StoryboardSemanticReview?.render($('semantic-review'), runs, () => shownFor === identity() && loadedFor === shownFor, canSelect);
   }
   async function refresh() {
     const ticket=++generation, requested=identity();

@@ -53,6 +53,8 @@ from app.production.video_runtime_schema import register_video_runtime as _regis
 production_tables.update(_register_video_runtime(Base.metadata))
 from app.production.inspection_schema import register_inspections as _register_inspections
 production_tables.update(_register_inspections(Base.metadata))
+from app.production.semantic_review_schema import register_semantic_reviews as _register_semantic_reviews
+production_tables.update(_register_semantic_reviews(Base.metadata))
 from app.production.editing_schema import register_editing as _register_editing
 production_tables.update(_register_editing(Base.metadata))
 from app.production.local_clip_schema import register_local_clips as _register_local_clips
