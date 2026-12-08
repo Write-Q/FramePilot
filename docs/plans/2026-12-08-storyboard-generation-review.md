@@ -10,13 +10,7 @@
 
 ## 取舍与来源
 
-| 开发问题 | 本方案采用的做法 | 原始参考 |
-| --- | --- | --- |
-| 风格名太宽泛，资产细节容易被覆盖 | 项目风格只约定媒介、色彩、主光与材质。人物服装、道具归属和场景结构沿用已确认内容。首批试两种预设，用同一个场景比较。 | [Toonflow 画风规则](https://github.com/HBAI-Ltd/Toonflow-app/blob/d2e94aca7b59659ff6b4ca15f03cf134ec7f0e1d/packages/skills/v118workflow/references/knowledge/visualStyles.md) · [Toonflow 资产设计](https://github.com/HBAI-Ltd/Toonflow-app/blob/d2e94aca7b59659ff6b4ca15f03cf134ec7f0e1d/packages/skills/v118workflow/references/knowledge/assetDesign.md#L153) · [Storyboard Scavenger 场景建立帧](https://github.com/ouxxyy/storyboard-scavenger/blob/96b871904d4a1217375de89653706e67bac4c807/SKILL.md#L169) |
-| 首帧提前做完动作，视频只写气氛 | 静态帧写一个瞬间。视频写动作顺序、镜头和可见的落幅。明确当前适配器传进去了哪一张已选首帧。 | [Toonflow 静态帧模板](https://github.com/HBAI-Ltd/Toonflow-app/blob/d2e94aca7b59659ff6b4ca15f03cf134ec7f0e1d/packages/skills/v118workflow/references/knowledge/imagePromptCraft.md) · [Jellyfish 分帧代码](https://github.com/Forget-C/Jellyfish/blob/a9678194ddf2d9be3ccbe78d4287d87d5089e123/backend/app/chains/agents/shot_frame_prompt_agents.py#L105) · [Standed 单段与修复模板](https://github.com/Standed/Seedance2.5/blob/06e32c4c80ee9b33480fdbd31f2d80e4922871b2/references/prompt-patterns.md) · [方舟 Seedance 2.5 提示词指南](https://console.volcengine.com/ark/region:cn-beijing/docs/seedance-2-5-prompt-guide) · [方舟 sd2-pe 与 sd25-pe](https://console.volcengine.com/ark/region:cn-beijing/docs/ark-document-skills) |
-| 相邻镜头的道具、服装或朝向漂移 | 复用分镜起止状态生成一段短交接说明。真实视频证据分别保存，待审核阶段核对实际变化。 | [Seedance Studio 状态胶囊模板](https://github.com/MrYHM/seedance-studio/blob/e313dd663a5c9221f07919fed8e935ecf8322370/templates/%E7%8A%B6%E6%80%81%E8%83%B6%E5%9B%8A%E6%A8%A1%E6%9D%BF.md) · [Jellyfish 视频 Prompt 组装](https://github.com/Forget-C/Jellyfish/blob/a9678194ddf2d9be3ccbe78d4287d87d5089e123/backend/app/services/studio/shot_video_prompt_pack.py#L337-L382) |
-| 审核描述太空泛，问题无法回到具体镜头 | 按镜头给出观察结果、时间和证据，只建议必要的修复范围。案例库挑与动作和道具交接相关的少量样例用于对照。 | [LearnPrompt 视频审核量表](https://github.com/LearnPrompt/awesome-seedance/blob/3f76192d1f74a3e2c7462e3acd7fc7e3de5f0d40/agents/skills/seedance-production-workflow/references/qa-rubric.md) · [Prompt 案例索引](https://github.com/LearnPrompt/awesome-seedance/blob/3f76192d1f74a3e2c7462e3acd7fc7e3de5f0d40/docs/gallery.md) · [T2V-CompBench 评测样例](https://github.com/KaiyueSun98/T2V-CompBench/blob/V2/README.md#-t2v-compbench-prompt-suite) · [Gemini 视频时间戳与采样](https://docs.cloud.google.com/gemini/platform/models/capabilities/video-understanding) |
-| 未来需要用多张图锁定人物与场景 | 保留整张分镜网格、角色参考图和多素材映射的入口，等项目接通对应模型请求，再用真实图片验证。 | [AtlasCloudAI Seedream 到 Seedance 工作流](https://github.com/AtlasCloudAI/awesome-seedance-2.5-prompts-skills/blob/2d3d23b243d115523d6ade91355e52e681dd1581/docs/workflow-seedream5-seedance2.5.md) · [中文分模式模板](https://github.com/AtlasCloudAI/awesome-seedance-2.5-prompts-skills/blob/2d3d23b243d115523d6ade91355e52e681dd1581/skills/seedance-2-5-skill/references/prompt-templates.zh-CN.md) |
+按实际开发问题选择已核对的参考。固定仓库版本、适用边界和对应做法统一维护在 [AIGC 资料库的分镜、Seedance Prompt 与视频审核参考](../knowledge/aigc-video/seedance-production-references.md)。
 
 ## 实施顺序
 
@@ -31,7 +25,7 @@
 
 沿用已确认资产和分镜字段。每镜静态帧写构图、主体、当前动作瞬间和必要风格。单首帧视频写可见的动作顺序、摄像机运动、最终姿态及要保留的声音。参考编号只对应实际请求中的媒体。若已明确要求声音，沿用当前适配器的声音校验。方舟 Skill 作为开发时的对照参考，规则由本项目维护及版本化。
 
-验收先核对预览与默认提交使用同一份展开内容，手动覆盖按预览值提交，风格向图片和视频请求传递，旧分镜仍可读取。生图对照固定分镜版本和模型配置。比较视频 Prompt 写法时再固定已选首帧。每次只改一个因素，记录输入、Prompt 版本和输出，样本量不足时只报告观察。 [Seedream 生图提示词建议](https://console.volcengine.com/ark/region:cn-beijing/docs/image-generation-tutorial)
+验收先核对预览与默认提交使用同一份展开内容，手动覆盖按预览值提交，风格向图片和视频请求传递，旧分镜仍可读取。生图对照固定分镜版本和模型配置。比较视频 Prompt 写法时再固定已选首帧。每次只改一个因素，记录输入、Prompt 版本和输出，样本量不足时只报告观察。
 
 ### 2. 先做单镜审核，再做相邻镜头审核
 

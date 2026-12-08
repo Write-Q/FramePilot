@@ -17,3 +17,8 @@
 
 - 接续工作从 `visual_style` 预设和单首帧输入对照起步，用正常、错误与遮挡案例验证单镜与跨镜审核需求。后续开发和实测结果写入对应任务足迹。
 - 本方案和本足迹按约定作为独立检查点归档到当前开发分支。对应提交可用 `git log -- docs/plans/2026-12-08-storyboard-generation-review.md` 核对。
+
+## 补齐资料库入口
+
+- 用户跟进时要求确认来源是否进入 AIGC 资料库。首次归档的来源表位于开发方案，本次将原表和 Seedream 官方入口移入[专项索引](../knowledge/aigc-video/seedance-production-references.md)，从资料库 README 与开发方案均可到达。
+- 资料库的 v1 清单继续作为基线，新增专项入口承载这组来源的唯一索引。对照上一提交核对外部链接无丢失，并核查本地链接与 Git 差异。
