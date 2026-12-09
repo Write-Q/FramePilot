@@ -18,7 +18,7 @@ const assert=require('node:assert/strict');
     await page.locator('.video-inspection-frames img').first().waitFor();
     assert.ok(await page.locator('.video-inspection-frames img').first().evaluate(i=>i.complete&&i.naturalWidth>0));
     await page.locator('.video-inspection-report[data-content-status="pending"]').waitFor();
-    await page.locator('.video-inspection-form select').first().selectOption('reviewed');
+    await page.locator('#video-runs .video-inspection-form select').first().selectOption('reviewed');
     await page.getByLabel('审核补充说明').fill('本地测试片段已人工核对；不代表真实生成质量评测。');
     await page.locator('[data-video-action="note"]').first().click();
     await page.locator('.video-inspection-report[data-content-status="reviewed"]').waitFor();
