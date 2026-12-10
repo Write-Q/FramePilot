@@ -6,7 +6,7 @@
 
 第二版新增[分镜工作台](docs/storyboard-workbench.md)：已确认剧本 → 通用文本 API 生成文字分镜 → 逐镜编辑 → 版本保存与人工确认。支持独立文字审核、型号与思考等级选择、专业规则提醒、生成追溯和重复请求保护。现有[静态帧制作、视频任务、播放与选用](docs/shot-media.md)，图片与视频需各自启动独立worker，使用方式见[火山接入说明](docs/volcengine-ark.md)。真实媒体效果未验证；[文字模型评测](docs/qa/storyboard-real-20261020-01a151/report.md)与[审核控制组](docs/qa/review-controls-20261022-01a151/report.md)单独记录。现有编剧模型配置保持原样。
 
-视频审核第一版提供[技术报告、真实帧证据及人工时间段记录](docs/video-inspection.md)；没有接入自动多模态内容审核，人工记录不自动选用视频。
+视频审核提供[技术报告、真实帧证据及人工时间段记录](docs/video-inspection.md)。工作台可手动提交方舟单镜内容和跨镜连续性审核，结论可定位到原视频。方舟真实审核效果待验收，选片及成片验收由用户确认。
 
 新增[本地后期成片第一版](docs/postproduction.md)：时间线版本、裁切排序、WAV音轨、字幕和独立FFmpeg导出队列。支持独立本地视频上传、明确加入时间线和成片验收，需单独启动本地导出worker。业务库已升级0012，具体边界及证据见[接入前验收说明](docs/pre-model-readiness.md)。
 

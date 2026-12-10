@@ -78,12 +78,26 @@
     $('clips').replaceChildren();
     draft.clips.forEach((clip,index)=>{
       const source=data.selected_clips.find(x=>x.run_id===clip.run_id) || data.local_clips.find(x=>x.run_id===clip.run_id);
-      const title=source?.shot_key || `素材 ${clip.run_id}`;
+      const previous=data.timeline?.manifest?.clips?.find(item=>item.run_id===clip.run_id);
+      const title=source?.shot_key || previous?.shot_key || `素材 ${clip.run_id}`;
+      const replacement=!source && !historical && data.timeline?.source_version===data.source_version &&
+        previous && previous.source!=='local_upload' && data.selected_clips.find(item=>item.shot_key===previous.shot_key);
       const row=el('article',undefined,'clip'), head=el('div',undefined,'clip-head'), info=el('div',undefined,'clip-info');
       const heading=el('h3');heading.append(el('span',String(index+1).padStart(2,'0'),'clip-index'),document.createTextNode(title));info.append(heading,el('small',source ? `${source.source==='local_upload'?'本地导入 · ':''}素材时长 ${(source.duration_ms/1000).toFixed(2)} 秒` : '该素材来自已保存版本'));
       const actions=el('div',undefined,'row');
       if(index>0)actions.append(button('↑',()=>{[draft.clips[index-1],draft.clips[index]]=[draft.clips[index],draft.clips[index-1]];renderDraft();},`${title} 上移`));
       if(index<draft.clips.length-1)actions.append(button('↓',()=>{[draft.clips[index+1],draft.clips[index]]=[draft.clips[index],draft.clips[index+1]];renderDraft();},`${title} 下移`));
+      if(replacement)actions.append(button('替换为当前选片',()=>{
+        if(!writable() || busy)return;
+        clearError();
+        if(clip.end_ms>replacement.duration_ms){
+          showError(Error(`${title} 的新素材时长不足（${(replacement.duration_ms/1000).toFixed(2)} 秒），请先调整裁切终点。`));
+          return;
+        }
+        clip.run_id=replacement.run_id;
+        renderDraft();
+        $('message').textContent=`${title} 已替换。请预览并保存时间线新版本。`;
+      },`${title} 替换为当前选片`));
       actions.append(button('移除',()=>{draft.clips.splice(index,1);renderDraft();},`${title} 移除`));head.append(info,actions);row.append(head);
       const media=safeMedia(source?.media_url);if(media){const video=el('video');video.controls=true;video.preload='none';video.src=media;video.setAttribute('aria-label',`${title} 素材预览`);row.append(video);}
       const fields=el('div',undefined,'fields');numberField(fields,'起点（秒）',clip,'start_ms',{seconds:true,max:source?source.duration_ms/1000:undefined});numberField(fields,'终点（秒）',clip,'end_ms',{seconds:true,max:source?source.duration_ms/1000:undefined});numberField(fields,'原声增益',clip,'gain',{max:2});row.append(fields);$('clips').append(row);

@@ -68,6 +68,32 @@ test('选片顺序、原声默认值、裁切字幕音轨及不可变保存',asy
   if(process.env.FRAMEPILOT_EDITING_SCREENSHOT)await page.screenshot({path:process.env.FRAMEPILOT_EDITING_SCREENSHOT,fullPage:true});
 });
 
+test('换镜保留已有剪辑，短素材须先调整裁切',async t=>{
+  const timeline={version:1,source_version:2,applicable:false,
+    manifest:{clips:[{run_id:'old',shot_key:'镜头一'}]},
+    content:{preset:'portrait',clips:[{run_id:'old',start_ms:500,end_ms:3500,gain:.7}],
+      subtitles:[{start_ms:0,end_ms:1200,text:'保留字幕'}],
+      audio_tracks:[{asset_id:'audio',offset_ms:0,gain:.5,loop:false}]}};
+  const {page,calls,state}=await fixture(t,{timeline,versions:[timeline],audio:[{id:'audio'}],
+    selected_clips:[{run_id:'a',shot_key:'镜头一',duration_ms:3000,media_url:'/a.mp4'}]});
+  await page.getByRole('button',{name:'工作区',exact:true}).click();
+  await page.evaluate(()=>document.querySelectorAll('main details.studio-tools').forEach(node=>node.open=true));
+  const replace=page.getByRole('button',{name:'镜头一 替换为当前选片',exact:true});
+  await replace.click({timeout:3000});
+  await page.locator('#error').waitFor();
+  assert.match(await page.locator('#error').innerText(),/时长不足/);
+  assert.equal(await page.locator('#clips [data-field=end_ms]').inputValue(),'3.5');
+  await page.locator('#clips [data-field=end_ms]').fill('2.8');
+  await replace.click();
+  assert.equal(await page.locator('#clips video').getAttribute('src'),'http://localhost/a.mp4');
+  assert.equal(await page.locator('#export').isDisabled(),true);
+  assert.equal(calls.some(call=>call.method==='POST'),false);
+  await page.locator('#save').click();
+  await page.waitForFunction(()=>document.getElementById('save-state').textContent.includes('V2 · 已保存'));
+  assert.deepEqual(state.timeline.content,{...timeline.content,clips:[{run_id:'a',start_ms:500,end_ms:2800,gain:.7}]});
+  assert.equal(state.versions[0].content.clips[0].run_id,'old');
+});
+
 test('过期来源、版本冲突和渲染成功后人工验收分离',async t=>{
   const {page,state,setConflict,calls}=await fixture(t);
   setConflict();await page.locator('#save').click();await page.locator('#error').waitFor();
