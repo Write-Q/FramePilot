@@ -32,11 +32,16 @@ test('semantic review requires an explicit adjacent pair and keeps generation se
       window.prefix = '/api/production';
       window.boardUrl = () => '/b';
       window.sent = [];
+      window.redoRequests = [];
+      window.notice = () => {};
       window.busy = async fn => { await fn(); };
       window.api = async (url, body) => {
         const runs = [1, 2, 3].map(i => ({id: `v${i}`, shot_key: `shot-${i}`, version: 1,
           applicable: true, status: 'succeeded', media_url: `/v${i}.mp4`}));
         if (url.endsWith('video-adapters')) return {registered: ['fixture'], media_validator_configured: true};
+        if (url.includes('/media-runs?')) return {runs: [{id: 'reference-1', shot_key: 'shot-1', frame_role: 'first',
+          applicable: true, selected: true, status: 'succeeded', media_url: '/reference.png'}]};
+        if (url.endsWith('/video-runs') && body) { redoRequests.push(body); return {id: 'new-candidate'}; }
         if (!url.endsWith('semantic-reviews')) return {runs};
         if (body) sent.push(body);
         return {configured: true, reviews: sent.length ? [{id: 'review-1', kind: 'adjacent',
@@ -47,6 +52,7 @@ test('semantic review requires an explicit adjacent pair and keeps generation se
       $('board').hidden = false;
       for (const el of document.querySelectorAll('[hidden]')) el.hidden = false;
     });
+    await page.addScriptTag({content: fs.readFileSync('app/static/storyboard-redo.js', 'utf8')});
     await page.addScriptTag({content: fs.readFileSync('app/static/storyboard-semantic-review.js', 'utf8')});
     await page.addScriptTag({content: fs.readFileSync('app/static/storyboard-video.js', 'utf8')});
     await page.evaluate(() => StoryboardVideo.refresh());
@@ -59,6 +65,22 @@ test('semantic review requires an explicit adjacent pair and keeps generation se
     assert.deepEqual(await page.evaluate(() => sent.map(item => [item.kind, item.run_ids])), [['adjacent', ['v1', 'v2']]]);
     assert.equal(await page.getByRole('button', {name: '定位 shot-2 0.200 秒'}).count(), 1);
     assert.equal(await page.getByRole('button', {name: '选用此视频', exact: true}).count(), 3);
+    await page.evaluate(() => StoryboardVideo.setProfiles([{id: 'profile', version: 1,
+      config: {name: 'Fixture', model: 'fixture', purpose: 'video', adapter: 'ark_seedance'}}]));
+    await page.locator('#video-profile').selectOption('profile:1');
+    await page.getByRole('button', {name: '带参考重做 shot-2', exact: true}).click();
+    await page.getByLabel('服装参考图').selectOption('reference-1');
+    await page.getByLabel('补充修正要求（可选）').fill('使用左手持物');
+    await page.getByLabel('将本镜已选首帧也作为起幅参考').uncheck();
+    await page.getByRole('button', {name: '提交带参考重做'}).click();
+    assert.equal(await page.evaluate(() => redoRequests.length), 0);
+    await page.getByLabel('确认提交生成及适用的相邻复审，可能产生费用').check();
+    await page.getByRole('button', {name: '提交带参考重做'}).click();
+    await page.waitForFunction(() => redoRequests.length === 1);
+    const received = await page.evaluate(() => redoRequests[0]);
+    assert.equal(received.shot_key, 'shot-2');
+    assert.deepEqual(received.redo, {review_id: 'review-1', original_run_id: 'v2', check: 'prop',
+      references: {wardrobe: 'reference-1'}, use_first_frame: false, direction: '使用左手持物'});
   } finally {
     await browser.close();
   }

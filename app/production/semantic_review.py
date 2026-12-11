@@ -1,4 +1,5 @@
 """Explicitly queued, version-bound suggestions for human video review."""
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 import hashlib
 import os
@@ -34,9 +35,9 @@ def configured_model():
 
 
 class SemanticReviewService:
-    def __init__(self, store, *, reviewer=None):
+    def __init__(self, store, *, reviewer=None, video_runtime=None):
         self.store = store
-        self.inspections = InspectionService(store)
+        self.inspections = InspectionService(store, runtime=video_runtime)
         self.reviewer = reviewer
 
     def _runs(self, conn, project, series, run_ids):
@@ -59,10 +60,13 @@ class SemanticReviewService:
                 'created_at': row['created_at'].isoformat()}
 
     def create(self, project, series, request):
+        return self._create(project, series, request)
+
+    def _create(self, project, series, request, *, conn=None, candidate=None, selected_neighbor=None):
         jobs, intents = tables['semantic_video_reviews'], tables['semantic_video_review_intents']
         request_hash = digest({'board': series, 'kind': request.kind, 'runs': request.run_ids,
                                'version': request.expected_version})
-        with self.store.engine.begin() as conn:
+        with (self.store.engine.begin() if conn is None else nullcontext(conn)) as conn:
             self.store._project(conn, project, lock=True)
             board = self.store._read(conn, project, series)
             intent = conn.execute(sa.select(intents).where(intents.c.project_id == project,
@@ -75,7 +79,8 @@ class SemanticReviewService:
             model = configured_model()
             if not model or not os.getenv('ARK_API_KEY'):
                 raise InvalidProduction('请先配置火山视频审核模型及 API 密钥')
-            runs = self._runs(conn, project, series, request.run_ids)
+            runs = [candidate if candidate is not None and identity == candidate['id']
+                    else self.inspections.runtime._run(conn, project, series, identity) for identity in request.run_ids]
             for run in runs:
                 self.inspections._eligible(conn, project, series, run, request.expected_version)
             shots = board['content']['shots']
@@ -92,6 +97,8 @@ class SemanticReviewService:
             row = conn.execute(sa.select(jobs).where(jobs.c.project_id == project, jobs.c.storyboard_id == series,
                 jobs.c.fingerprint == fingerprint, jobs.c.status.in_(ACTIVE))).mappings().first()
             if row is None:
+                if selected_neighbor is not None:
+                    manifest['selected_neighbor'] = selected_neighbor
                 row = conn.execute(jobs.insert().values(id=uuid4().hex, project_id=project, storyboard_id=series,
                     storyboard_version_id=board['version_id'], fingerprint=fingerprint, manifest=manifest,
                     status='queued').returning(jobs)).mappings().one()
@@ -108,12 +115,20 @@ class SemanticReviewService:
             return {'configured': bool(configured_model() and os.getenv('ARK_API_KEY')),
                     'reviews': [self._serialize(row, board) for row in rows]}
 
+    def _check_source(self, conn, row):
+        project, manifest = row['project_id'], row['manifest']
+        board = self.store._read(conn, project, row['storyboard_id'])
+        if not self._current(row, board) or digest(board['content']) != manifest['board_hash']:
+            raise ProductionConflict('审核来源已变化')
+        neighbor = manifest.get('selected_neighbor')
+        if neighbor is not None and self.inspections.runtime._selected(conn, project).get(
+                (board['version_id'], neighbor['shot_key'])) != neighbor['run_id']:
+            raise ProductionConflict('自动复审绑定的相邻选片已变化')
+
     def _media(self, row):
         project, series, manifest = row['project_id'], row['storyboard_id'], row['manifest']
         with self.store.engine.connect() as conn:
-            board = self.store._read(conn, project, series)
-            if not self._current(row, board) or digest(board['content']) != manifest['board_hash']:
-                raise ProductionConflict('审核来源已变化')
+            self._check_source(conn, row)
             runs = self._runs(conn, project, series, [item['id'] for item in manifest['videos']])
         media = []
         for index, (run, saved) in enumerate(zip(runs, manifest['videos'], strict=True)):
@@ -142,9 +157,7 @@ class SemanticReviewService:
                 jobs.c.status == 'running')).scalar_one_or_none()
             if current_claim != claim:
                 return False
-            board = self.store._read(conn, project, series)
-            if not self._current(row, board) or digest(board['content']) != manifest['board_hash']:
-                raise ProductionConflict('审核来源已变化')
+            self._check_source(conn, row)
             runs = self._runs(conn, project, series, [item['id'] for item in manifest['videos']])
             if any(run['status'] != 'succeeded' or (run['output'] or {}).get('checksum') != saved['checksum']
                    for run, saved in zip(runs, manifest['videos'], strict=True)):

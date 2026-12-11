@@ -102,6 +102,26 @@ def test_seedance_first_frame_and_explicit_cost_parameters():
         'duration': 4, 'resolution': '720p', 'ratio': 'adaptive', 'generate_audio': False, 'watermark': True}
 
 
+def test_seedance_redo_sends_only_reference_roles_and_keeps_the_board_ratio():
+    seen = []
+
+    def handle(request):
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={'id': 'cgt-redo'})
+
+    with httpx.Client(transport=httpx.MockTransport(handle)) as client:
+        adapter = ArkVideoAdapter(client=client)
+        assert adapter.submit_referenced(config('video'), packet() | {'reference_ratio': '9:16'},
+                                         [picture(), picture()]).external_id == 'cgt-redo'
+        with pytest.raises(PlannerError):
+            adapter.submit_referenced(config('video'), packet(), [picture()] * 5)
+    assert len(seen) == 1
+    assert seen[0]['ratio'] == '9:16'
+    assert [item['role'] for item in seen[0]['content'][1:]] == ['reference_image', 'reference_image']
+    assert all(base64.b64decode(item['image_url']['url'].split(',', 1)[1]) == picture()
+               for item in seen[0]['content'][1:])
+
+
 @pytest.mark.parametrize('duration', [3999, 4500, 16000, -1])
 def test_duration_not_rounded_or_silently_changed(duration):
     with pytest.raises(PlannerError, match='时长'):

@@ -206,6 +206,15 @@ window.StoryboardVideo = (() => {
       }
       if(run.selected)article.append(node('p',run.applicable?'已选用':'历史选用记录，当前不可采用','hint'));
       if(run.error)article.append(node('p',run.error,'hint'));
+      if(run.manifest?.redo){
+        const redo=node('details');
+        const links=run.output?.redo_review_ids;
+        redo.append(node('summary','本镜重做提示词与参考图'),node('p',run.prompt));
+        for(const reference of run.manifest.redo.references)redo.append(node('p',reference.label,'hint'));
+        if(run.output?.redo_review_error)article.append(node('p',run.output.redo_review_error,'hint'));
+        if(links?.length)article.append(node('p',`已提交 ${links.length} 处衔接复审。在 AI 视频审核中刷新结果。`,'hint'));
+        article.append(redo);
+      }
       if(run.status==='unknown')article.append(node('p','请核对服务端结果；不会自动重新提交。','hint'));
       if(run.status==='queued')action('取消排队','cancel');
       if(['submitting','submitted','polling'].includes(run.status)) {

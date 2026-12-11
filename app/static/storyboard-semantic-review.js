@@ -28,6 +28,9 @@ window.StoryboardSemanticReview = (() => {
     const key = `framepilot:semantic-review:${project.id}:${current.id}:${current.version}`;
     let pending = readMemory(key), configured = false, loading = false;
     const isCurrent = () => details.isConnected && active();
+    const redoHost = node('div');
+    const redo = window.StoryboardRedo?.panel(redoHost, {isCurrent, editable, board: current.version,
+      endpoint: boardUrl() + '/video-runs', key: key + ':redo'});
 
     function option(label, value) {
       const element = node('option', label);element.value = value;return element;
@@ -50,6 +53,7 @@ window.StoryboardSemanticReview = (() => {
       submit.disabled = locked || !configured || (!pending && !first.value);
       refresh.disabled = working || loading;
       submit.textContent = pending ? '核对上次 AI 审核请求' : '提交 AI 审核';
+      for (const action of reports.querySelectorAll('[data-redo]')) action.disabled = locked;
     }
     function renderReports(items) {
       reports.replaceChildren();
@@ -74,6 +78,15 @@ window.StoryboardSemanticReview = (() => {
               player.scrollIntoView({block: 'nearest'});
             };
             evidence.append(jump);
+          }
+          if (redo && report.applicable && report.status === 'succeeded' && item.verdict === 'deviation') {
+            for (const id of report.run_ids) {
+              const candidate = byId.get(id);
+              if (!candidate?.applicable || candidate.status !== 'succeeded') continue;
+              const action = StoryboardRedo.action(`带参考重做 ${candidate.shot_key}`, () => redo(report, item, candidate));
+              action.dataset.redo = 'true';
+              evidence.append(action);
+            }
           }
           card.append(evidence);
         }
@@ -125,7 +138,7 @@ window.StoryboardSemanticReview = (() => {
     };
     inputs.append(field('前镜或单镜候选', first), field('下一镜候选', second));
     form.append(inputs, submit, refresh);
-    details.append(node('summary', 'AI 视频审核'), status, form, reports);
+    details.append(node('summary', 'AI 视频审核'), status, form, redoHost, reports);
     host.replaceChildren(details);host.hidden = false;
     update = refreshAvailability;refreshAvailability();
   }

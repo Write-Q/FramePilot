@@ -1,5 +1,6 @@
 """Durable submit/poll orchestration for explicitly queued production requests."""
 from datetime import datetime, timedelta, timezone
+import hashlib
 import os
 import re
 from uuid import uuid4
@@ -13,6 +14,7 @@ from app.production.contracts import Contract, ModelConfig, ProfileRef
 from app.production.media_io import MediaFiles, MAX_IMAGE_BYTES
 from app.production.media_service import MediaService
 from app.production.planning import digest
+from app.production.shot_redo import ShotRedo, prepare_redo, queue_redo_reviews, reference_rows
 from app.production.store import InvalidProduction, ProductionConflict
 from app.production.video_input import VideoAdapter, VideoPoll, VideoSubmission, build_video_input
 from app.production.video_files import VideoFiles
@@ -24,8 +26,8 @@ ACTIVE = ('queued', 'submitting', 'submitted', 'polling')
 ERRORS = {
     'validator_unavailable': '尚未接入实际视频解码和存储校验器，未提交生成。',
     'unsupported_adapter': '当前没有此配置对应的可执行视频适配器。',
-    'source_changed': '来源、分镜或已选首帧已变化，未提交生成。',
-    'input_unavailable': '固定首帧无法读取或校验，未提交生成。',
+    'source_changed': '来源、分镜、选用素材或复审配置已变化，未提交生成。',
+    'input_unavailable': '固定首帧或参考图无法读取或校验，未提交生成。',
     'provider_error': '视频服务明确返回失败，未自动重新提交。',
     'outcome_unknown': '提交结果未知，请核对供应商；不会自动重新提交。',
     'interrupted': '已人工标记结果未知；外部请求未被取消，晚到结果不会覆盖记录。',
@@ -44,6 +46,7 @@ class VideoRequest(Contract):
     shot_key: str = Field(pattern=r'^[A-Za-z0-9_-]{1,64}$')
     profile: ProfileRef
     idempotency_key: str = Field(pattern=r'^[A-Za-z0-9_-]{16,64}$')
+    redo: ShotRedo | None = None
 
 
 class VideoRuntime:
@@ -112,7 +115,7 @@ class VideoRuntime:
     def create(self, project, series, request):
         request = VideoRequest.model_validate(request)
         t = tables['video_runs']
-        fingerprint = digest({'storyboard_id': series, **request.model_dump(mode='json')})
+        fingerprint = digest({'storyboard_id': series, **request.model_dump(mode='json', exclude_none=True)})
         with self.store.engine.begin() as conn:
             self.store._project(conn, project, lock=True)
             existing = conn.execute(sa.select(t).where(t.c.project_id == project,
@@ -138,6 +141,16 @@ class VideoRuntime:
                 packet = build_video_input(board, request.shot_key, image)
             except ValueError as exc:
                 raise InvalidProduction(str(exc)) from None
+            redo = None
+            if request.redo:
+                if not callable(getattr(adapter, 'submit_referenced', None)):
+                    raise InvalidProduction('此执行器未接入多图参考生成')
+                redo = prepare_redo(self, conn, project, series, board, request.shot_key, packet, request.redo)
+                packet['prompt'] = redo.pop('prompt')
+                packet['reference_ratio'] = board['content']['aspect_ratio']
+                packet['manifest'].update(input_mode='reference_images', prompt_sha256=hashlib.sha256(packet['prompt'].encode('utf-8')).hexdigest(),
+                    input_sha256=digest({'prompt': packet['prompt'], 'duration_ms': packet['duration_ms'],
+                                         'ratio': packet['reference_ratio'], 'references': redo['references']}))
             if config.capabilities.max_duration_ms is not None and packet['duration_ms'] > config.capabilities.max_duration_ms:
                 raise InvalidProduction('镜头时长超过配置声明的上限，请调整分镜或配置')
             if callable(getattr(adapter, 'validate_input', None)):
@@ -149,6 +162,8 @@ class VideoRuntime:
                 'board_sha256': digest(board['content']), 'packet': packet, 'profile': request.profile.model_dump(),
                 'adapter': config.adapter, 'model': config.model,
                 'video_options': config.video_options.model_dump() if config.video_options else None}
+            if redo is not None:
+                manifest['redo'] = redo
             identity = uuid4().hex
             conn.execute(t.insert().values(id=identity, project_id=project, storyboard_version_id=board['version_id'],
                 shot_id=image['shot_id'], shot_key=request.shot_key, first_frame_run_id=image_id,
@@ -223,15 +238,21 @@ class VideoRuntime:
             board = self.images._board(conn, row['project_id'], row['manifest']['storyboard_id'], row['manifest']['version'])
             if board['version_id'] != row['storyboard_version_id'] or digest(board['content']) != row['manifest']['board_sha256']:
                 raise ProductionConflict('视频分镜版本已变化')
-            if self.images._selected(conn, row['project_id']).get((board['version_id'], row['shot_key'], 'first')) != row['first_frame_run_id']:
+            redo = row['manifest'].get('redo')
+            if not redo and self.images._selected(conn, row['project_id']).get((board['version_id'], row['shot_key'], 'first')) != row['first_frame_run_id']:
                 raise ProductionConflict('已选首帧变化')
             media = domain['media_files']
-            image = conn.execute(sa.select(media).where(media.c.id == row['first_frame_media_id'],
-                media.c.project_id == row['project_id'])).mappings().one()
+            images = reference_rows(self, conn, row, board, redo) if redo else [conn.execute(sa.select(media).where(
+                media.c.id == row['first_frame_media_id'], media.c.project_id == row['project_id'])).mappings().one()]
         if not self._validator_ready():
             raise PlannerError('validator unavailable', 'validator_unavailable')
+        if callable(getattr(adapter, 'validate_input', None)):
+            adapter.validate_input(config, row['manifest']['packet'])
+        prepared = [self._read_image(image, adapter) for image in images]
+        return config, adapter, prepared if redo else prepared[0]
+
+    def _read_image(self, image, adapter):
         from app.production.media_io import _inspect
-        import hashlib
         path = self.images.files.path(image['storage_key'])
         with path.open('rb') as source:
             first_frame = source.read(MAX_IMAGE_BYTES + 1)
@@ -241,11 +262,24 @@ class VideoRuntime:
             _inspect(first_frame, image['media_type'])
         except PlannerError:
             raise PlannerError('first frame invalid', 'input_unavailable') from None
-        if callable(getattr(adapter, 'validate_input', None)):
-            adapter.validate_input(config, row['manifest']['packet'])
         if callable(getattr(adapter, 'validate_frame', None)):
             adapter.validate_frame(first_frame)
-        return config, adapter, first_frame
+        return first_frame
+
+    def _redo_ready_to_submit(self, row):
+        project, manifest = row['project_id'], row['manifest']
+        t = tables['video_runs']
+        with self.store.engine.begin() as conn:
+            self.store._project(conn, project, lock=True)
+            claim = conn.execute(sa.select(t.c.claim_id).where(t.c.id == row['id'],
+                t.c.status == 'submitting')).scalar_one_or_none()
+            if claim != row['claim_id']:
+                return False
+            board = self.images._board(conn, project, manifest['storyboard_id'], manifest['version'])
+            if board['version_id'] != row['storyboard_version_id'] or digest(board['content']) != manifest['board_sha256']:
+                raise ProductionConflict('视频分镜版本已变化')
+            reference_rows(self, conn, row, board, manifest['redo'])
+        return True
 
     def _save_output(self, result):
         if not self._validator_ready():
@@ -285,10 +319,14 @@ class VideoRuntime:
             context = self._preflight(row)
             if context is None:
                 return True
-            config, adapter, first_frame = context
+            config, adapter, media = context
             if claimed == 'submitting':
+                redo = row['manifest'].get('redo')
+                if redo and not self._redo_ready_to_submit(row):
+                    return True
+                submit = adapter.submit_referenced if redo else adapter.submit
                 submitted_call = True
-                response = adapter.submit(config, row['manifest']['packet'], first_frame)
+                response = submit(config, row['manifest']['packet'], media)
                 if not isinstance(response, VideoSubmission):
                     raise ValueError('invalid submission result')
                 # The following transaction persists this identity before a later poll can claim it.
@@ -327,6 +365,13 @@ class VideoRuntime:
                 status, error = ('unknown', 'outcome_unknown') if submitted_call else ('failed', 'input_unavailable')
         with self.store.engine.begin() as conn:
             # Claim identity suppresses results from abandoned or manually recovered work.
+            if status == 'succeeded' and row['manifest'].get('redo'):
+                self.store._project(conn, row['project_id'], lock=True)
+                claim = conn.execute(sa.select(t.c.id).where(t.c.id == row['id'], t.c.status == claimed,
+                    t.c.claim_id == claim_id).with_for_update()).scalar_one_or_none()
+                if claim is None:
+                    return True
+                output.update(queue_redo_reviews(self, conn, row, output))
             values = {'status': status, 'error_code': error, 'output': output, 'claim_id': None,
                 'finished_at': None if status == 'submitted' else sa.func.now(),
                 'next_poll_at': datetime.now(timezone.utc) + timedelta(seconds=POLL_INTERVAL_SECONDS) if status == 'submitted' else None}

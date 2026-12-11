@@ -159,12 +159,25 @@ class ArkVideoAdapter(_Transport):
         return options
 
     def submit(self, config, packet, first_frame):
+        return self._submit(config, packet, (first_frame,), 'first_frame')
+
+    def submit_referenced(self, config, packet, images):
+        from app.production.shot_redo import MAX_REFERENCE_BYTES
+
+        if not 1 <= len(images) <= 4 or sum(map(len, images)) > MAX_REFERENCE_BYTES:
+            raise PlannerError('参考图片数量或总大小超限。', 'invalid_input')
+        return self._submit(config, packet, images, 'reference_image')
+
+    def _submit(self, config, packet, images, role):
         options = self.validate_input(config, packet)
-        mime = self.validate_frame(first_frame)
-        payload = {'model': config.model, 'content': [{'type': 'text', 'text': packet['prompt']},
-            {'type': 'image_url', 'image_url': {'url': 'data:' + mime + ';base64,' + base64.b64encode(first_frame).decode()}, 'role': 'first_frame'}],
+        content = [{'type': 'text', 'text': packet['prompt']}]
+        for data in images:
+            mime = self.validate_frame(data)
+            content.append({'type': 'image_url', 'image_url': {'url': 'data:' + mime + ';base64,' + base64.b64encode(data).decode()}, 'role': role})
+        payload = {'model': config.model, 'content': content,
             'duration': packet['duration_ms'] // 1000, 'resolution': options.resolution,
-            'ratio': 'adaptive', 'generate_audio': options.generate_audio, 'watermark': options.watermark}
+            'ratio': packet.get('reference_ratio', 'adaptive') if role == 'reference_image' else 'adaptive',
+            'generate_audio': options.generate_audio, 'watermark': options.watermark}
         if config.model.startswith('doubao-seedance-2-5-'):
             payload['output_format'] = 'mp4'
         body = self._json(config, 'POST', TASK_PATH, payload=payload, invalid_code='outcome_unknown')
