@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-Purpose = Literal['text', 'image', 'video', 'review', 'asr', 'tts']
+Purpose = Literal['data_route', 'data_answer', 'text', 'image', 'video', 'review', 'asr', 'tts']
 Effort = Literal['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 EffortChoice = Literal['default', 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 REASONING_LEVELS = {'none': (), 'effort': ('low', 'medium', 'high'), 'deepseek': ('none', 'low', 'high', 'max')}

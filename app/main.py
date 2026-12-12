@@ -20,7 +20,7 @@ from app.streaming import stream_operation
 
 # 组装 FastAPI 应用；注入 provider/database_url 便于测试替换模型和数据库。
 def create_app(*, database_url=None, provider=None, storyboard_provider=None, review_provider=None,
-               assistant_provider=None, data_settings=None):
+               assistant_provider=None, data_settings=None, data_planner=None):
     @asynccontextmanager
     async def lifespan(app):
         app.state.stories = StoryService(
@@ -39,7 +39,7 @@ def create_app(*, database_url=None, provider=None, storyboard_provider=None, re
     app = FastAPI(title='FramePilot · 故事创作', version='0.2.0', docs_url=None,
                   description='本地单用户学习版：故事理解、审核、最多三轮修订与人工确认。', lifespan=lifespan)
     static = Path(__file__).parent / 'static'
-    app.include_router(make_router(settings=data_settings))
+    app.include_router(make_router(settings=data_settings, planner=data_planner))
     app.mount('/static', StaticFiles(directory=static), name='static')
 
     # 将业务异常映射为 HTTP 状态码；模型流程失败由服务层保存为项目状态。

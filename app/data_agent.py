@@ -9,6 +9,9 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import text
 from app.data_embedding import DataSettings, OllamaEmbedding
 from app.data_ranking import BM25Index, CANDIDATES, fuse
+from app.data_reranker import LocalReranker
+from app.data_qa import ProjectReader, respond, select_config
+from app.production.contracts import ProfileRef
 
 SIZE, OVERLAP = 480, 64
 
@@ -74,6 +77,14 @@ class Query(Input):
     query: str = Field(max_length=500)
     limit: int = Field(default=5, ge=1, le=20)
     mode: Literal['semantic', 'bm25', 'hybrid'] = 'semantic'
+    rerank: bool = False
+
+
+class Question(Query):
+    mode: Literal['semantic', 'bm25', 'hybrid'] = 'hybrid'
+    auto: bool = False
+    route_profile: ProfileRef | None = None
+    answer_profile: ProfileRef | None = None
 
 
 LATEST = """
@@ -128,7 +139,7 @@ class PgVectorSearch:
         return [dict(row) for row in rows if row.score > 0]
 
 
-def make_router(model=None, searcher=None, *, settings=None):
+def make_router(model=None, searcher=None, *, settings=None, planner=None, reranker=None):
     try:
         cfg = settings or DataSettings.load()
     except ValidationError:
@@ -138,6 +149,7 @@ def make_router(model=None, searcher=None, *, settings=None):
         size, overlap = cfg.chunk_size, cfg.overlap
         model = model or (CharacterEmbedding() if cfg.model == 'hash' else OllamaEmbedding(cfg))
     searcher = searcher or PgVectorSearch()
+    reranker = reranker or LocalReranker()
     # Hold one immutable index per app. Check project and all visible version IDs on every read.
     cached = (None, None)
     router = APIRouter(prefix='/api/projects/{project_id}/data', tags=['DataAgent'])
@@ -220,10 +232,8 @@ def make_router(model=None, searcher=None, *, settings=None):
                 raise HTTPException(409, '只允许重建最新版')
         return index(engine, project_id, source.title, source.body, expected=vid)
 
-    @router.post('/search')
-    def search(project_id: str, query: Query, request: Request):
+    def candidates(project_id, query, engine, limit):
         nonlocal cached
-        engine = request.app.state.stories.repo.engine
         vector = None
         if query.mode != 'bm25':
             with engine.connect() as conn:
@@ -231,7 +241,7 @@ def make_router(model=None, searcher=None, *, settings=None):
                 if not conn.scalar(text("SELECT EXISTS (SELECT FROM pg_extension WHERE extname='vector')")):
                     raise HTTPException(503, '当前库未启用 pgvector，可切换到关键词检索')
             vector = encode(model, [query.query], query=True)[0]
-        count = CANDIDATES if query.mode == 'hybrid' else query.limit
+        count = CANDIDATES if query.mode == 'hybrid' else limit
         # Both channels see the same committed versions, even during a concurrent import.
         with engine.connect().execution_options(isolation_level='REPEATABLE READ') as conn:
             check(conn, project_id)
@@ -260,7 +270,50 @@ def make_router(model=None, searcher=None, *, settings=None):
         keywords = index.search(query.query, count)
         if query.mode == 'bm25':
             return keywords
-        return fuse(semantic, keywords, query.limit)
+        return fuse(semantic, keywords, limit)
+
+    def retrieve(project_id, query, engine):
+        limit = max(10, query.limit) if query.rerank else query.limit
+        rows = candidates(project_id, query, engine, limit)
+        if query.rerank:
+            rows = reranker.rank(query.query, rows)
+        return rows[:query.limit]
+
+    @router.post('/search')
+    def search(project_id: str, query: Query, request: Request):
+        return retrieve(project_id, query, request.app.state.stories.repo.engine)
+
+    @router.get('/roles')
+    def roles(project_id: str, request: Request):
+        with request.app.state.stories.repo.engine.connect() as conn:
+            check(conn, project_id)
+            defaults = {}
+            for role in ('data_answer', 'data_route'):
+                try:
+                    defaults[role] = select_config(conn, role, None).model
+                except HTTPException:
+                    defaults[role] = None
+            return defaults
+
+    @router.post('/ask')
+    def ask(project_id: str, query: Question, request: Request):
+        repo = request.app.state.stories.repo
+        engine = repo.engine
+        with engine.connect() as conn:
+            check(conn, project_id)
+            configs = {'data_answer': select_config(conn, 'data_answer', query.answer_profile)}
+            if query.auto:
+                configs['data_route'] = select_config(conn, 'data_route', query.route_profile)
+        reader = ProjectReader(repo, project_id, configs, planner)
+        result = respond(query.query, reader, lambda: retrieve(project_id, query, engine), auto=query.auto)
+        result['models'] = {key: cfg.model for key, cfg in configs.items()}
+        with engine.connect() as conn:
+            check(conn, project_id)
+            if result['citations']:
+                active = set(conn.execute(text(LATEST), dict(project=project_id)).scalars())
+                if any(row['version_id'] not in active for row in result['citations']):
+                    raise HTTPException(409, '问答期间资料已更新，请重新提问')
+        return result
 
     @router.get('/versions/{vid}/chunks/{ordinal}')
     def reference(project_id: str, vid: UUID, ordinal: int, request: Request):

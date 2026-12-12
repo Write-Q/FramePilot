@@ -23,6 +23,12 @@ aside,small,#status{font-size:14px;color:#496454}
 .actions,.actions label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .actions{justify-content:space-between}
 #limit{width:74px;margin:0}
+input[type=checkbox]{display:inline;width:auto;margin:0 6px 0 0;accent-color:#185b46}
+#qa{padding:14px 0;border-bottom:1px solid #ccd7cc}
+#qa summary{cursor:pointer;font-weight:600}
+#qa label,#qa small{display:block;margin:8px 0}
+#qa select{display:block;width:100%;font:inherit;padding:8px;border:1px solid #bac9bd;background:white;border-radius:7px}
+#hits blockquote{margin:6px 0 14px;padding:8px 14px;border-left:3px solid #51846a;white-space:pre-wrap;overflow-wrap:anywhere}
 article small{display:block;margin-bottom:6px}
 article .match{color:#185b46}
 input,textarea,button{font:inherit;border:1px solid #bac9bd;padding:9px 12px;border-radius:7px}
@@ -51,7 +57,7 @@ dialog::backdrop{background:#102b2588}dialog button{position:sticky;top:0;float:
 </aside>
 <section>
 <form id="finder">
-<h2>查找原文</h2>
+<h2>查找原文与提问</h2>
 <p><small id="settings">读取检索配置中…</small></p>
 <div class="modes" role="radiogroup" aria-label="检索方式">
 <label><input type="radio" name="mode" value="hybrid" checked><span>混合</span></label>
@@ -62,9 +68,19 @@ dialog::backdrop{background:#102b2588}dialog button{position:sticky;top:0;float:
 <input aria-label="检索词" id="query" required maxlength="500" placeholder="例如，北门开放时间">
 <div class="actions">
 <label>最多返回片段数<input id="limit" type="number" min="1" max="20" required value="5"></label>
+<label><input type="checkbox" id="rerank">BGE 精排</label>
 <button>检索资料</button>
 </div>
 </form>
+<details id="qa">
+<summary>向项目资料提问 · 远程 API</summary>
+<small>使用上方问题和检索方式。点击下方按钮会将问题及最多五个片段的节选发给所选服务，计入项目调用额度，可能产生费用。</small>
+<label>资料问答<select id="data_answer"></select></label>
+<label><input type="checkbox" id="auto">让模型决定是否查资料（自由创作可跳过检索）</label>
+<div id="routing" hidden><label>检索决策 · 只发送问题<select id="data_route"></select></label></div>
+<small><a href="/storyboard#config-details" target="_blank" rel="noopener">管理独立模型配置</a> · 保存后刷新此页</small>
+<button id="ask" type="button">按资料回答 · 最多 1 次调用</button>
+</details>
 <div id="hits"></div>
 </section>
 </div>
@@ -173,6 +189,7 @@ function result(hit,mode){
   const metric={hybrid:'RRF 融合分',semantic:'余弦相似度',bm25:'BM25 得分'}[mode];
   item.append(element('h2',label),element('small','第 '+(hit.begin_at+1)+'–'+hit.end_at+' 字 · '+metric+' '+hit.score.toFixed(mode==='hybrid'?5:3)));
   const evidence=[];
+  if(hit.original_rank) evidence.push('精排前第 '+hit.original_rank+' 名，BGE 分数 '+hit.rerank_score.toFixed(3));
   if(hit.ranks){
     for(const [key,name] of Object.entries({semantic:'语义',bm25:'关键词'})){
       const rank=hit.ranks[key];
@@ -185,7 +202,9 @@ function result(hit,mode){
     note.className='match';
     item.append(note);
   }
-  item.append(element('p',hit.quote),open);
+  if(hit.excerpts) item.append(element('blockquote',hit.excerpts.join('\n')));
+  else item.append(element('p',hit.quote));
+  item.append(open);
   return item;
 }
 get('finder').onsubmit=e=>{
@@ -193,12 +212,59 @@ get('finder').onsubmit=e=>{
   run(async()=>{
     get('hits').replaceChildren();
     const mode=modes.value;
-    const hits=await api('/search',{query:get('query').value,limit:Number(get('limit').value),mode});
+    const hits=await api('/search',parameters());
     if(modes.value!==mode) return;
     get('hits').replaceChildren(...hits.map(hit=>result(hit,mode)));
     return hits.length?'返回 '+hits.length+' 个片段':'未找到匹配片段';
   });
 };
-run(list);
+function parameters(){
+  return {query:get('query').value,limit:Number(get('limit').value),mode:modes.value,rerank:get('rerank').checked};
+}
+async function loadRoles(){
+  const defaults=await api('/roles');
+  const response=await fetch('/api/production/model-profiles');
+  if(!response.ok) throw Error('无法读取模型配置');
+  const profiles=await response.json();
+  for(const role of ['data_route','data_answer']){
+    const select=get(role);
+    if(defaults[role]) select.add(new Option('独立默认配置 · '+defaults[role],''));
+    for(const p of profiles.filter(p=>p.executable && p.config.purpose===role)){
+      select.add(new Option(p.config.name+' · '+p.config.model+' · v'+p.version,p.id+':'+p.version));
+    }
+    const key='framepilot:'+project+':'+role;
+    try{
+      const saved=localStorage.getItem(key);
+      if(saved && ![...select.options].some(o=>o.value===saved)) select.add(new Option('配置已变更，请重新选择','missing'));
+      if(saved) select.value=[...select.options].some(o=>o.value===saved)?saved:'missing';
+    }catch{}
+    select.onchange=()=>{try{localStorage.setItem(key,select.value);}catch{}};
+  }
+}
+function profile(role){
+  const select=get(role);
+  if(!select.options.length || select.value==='missing') throw Error('请先选择对应角色的模型');
+  if(!select.value) return null;
+  const [profile_id,version]=select.value.split(':');
+  return {profile_id,version:Number(version)};
+}
+get('auto').onchange=()=>{
+  get('routing').hidden=!get('auto').checked;
+  get('ask').textContent=get('auto').checked?'自动决策与回答 · 最多 2 次调用':'按资料回答 · 最多 1 次调用';
+};
+get('ask').onclick=()=>{
+  if(!get('finder').reportValidity()) return;
+  run(async()=>{
+    const auto=get('auto').checked;
+    const body={...parameters(),auto,answer_profile:profile('data_answer'),route_profile:auto?profile('data_route'):null};
+    get('hits').replaceChildren();
+    const data=await api('/ask',body);
+    const title={answered:'资料回答 · 请对照引文核实',creative:'自由创作 · 未查资料',insufficient:'依据不足'}[data.status];
+    get('hits').replaceChildren(element('h2',title),element('p',data.answer),
+      ...data.citations.map(hit=>result(hit,body.mode)));
+    return data.retrieved?'已检索 · 引用 '+data.citations.length+' 个片段':'模型选择了自由创作';
+  });
+};
+run(async()=>{await list();await loadRoles();});
 </script>
 </html>

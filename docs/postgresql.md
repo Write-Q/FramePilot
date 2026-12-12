@@ -79,7 +79,7 @@ API 前缀为 `/api/projects/{project_id}/data`。GET /sources 查看最新版�
 
 0016 从旧分块迁出向量，按版本、片段序号、模型标识保存。GET /settings 检查配置，GET /sources 的 indexed 表示当前模型索引是否齐全。POST /versions/{version_id}/reindex 只对本项目最新版生效。重建期间不持有项目行锁，提交前重新检查版本，失败不影响旧索引。存在未完成索引的资料时语义和混合检索返回 409，避免静默漏检。降级到 0015 遇到额外模型索引时会拒绝执行。
 
-仅支持本机单用户，项目编号不具备身份认证能力。未接入 PDF、问答、资料删除和视频联动。
+仅支持本机单用户，项目编号不具备身份认证能力。暂不支持 PDF 解析和资料删除。
 
 ### 比较三种检索方式
 
@@ -96,3 +96,18 @@ API 前缀为 `/api/projects/{project_id}/data`。GET /sources 查看最新版�
 关键词模式只查已导入的正文，不依赖 Ollama 或 vector 扩展。中文使用 jieba 搜索分词，英文、版本号和编号保留如 FP-429、1.5 等完整词项。内存只缓存最近一个项目的索引，按最新版本 ID 集合核验，切换项目或更新资料后首次查询会重建。适合小规模资料库，尚未做大库压测。
 
 复验时将 TEST_DATABASE_URL 指向独立的 pgvector 测试服务器，启动 Ollama，设置 FRAMEPILOT_TEST_OLLAMA=1，执行 `python -m pytest -q -s tests/test_data_ranking.py`。每题标注一个相关片段，输出首位命中比例、Recall@3、MRR@3 和每题排名（0 表示前三名未命中）。
+
+### DataAgent 首版问答与精排
+
+在资料页使用「检索资料」只走检索；展开「向项目资料提问」并主动提交才调用远程 API。默认按资料回答；勾选自动决策时，先让独立路由模型判断是否需要查资料，自由创作会标记为未检索。两个用途均走现有 ChatPlanner 的 HTTPS Chat Completions JSON 接口，可在分镜页模型配置中分别保存，资料页按项目在当前浏览器记住选择。接口拒绝角色错用和过期配置，不回退到本地生成。
+
+| 用途 | 默认模型 | 独立配置前缀 | 默认超时和输出上限 |
+| --- | --- | --- | --- |
+| data_route 只判断是否检索，只发送问题 | deepseek-chat | FRAMEPILOT_DATA_ROUTE_ | 30 秒、128 tokens |
+| data_answer 使用问题和候选证据回答或自由创作 | deepseek-chat | FRAMEPILOT_DATA_ANSWER_ | 90 秒、1600 tokens |
+
+两者默认使用项目的 DeepSeek API 和 DEEPSEEK_API_KEY，模型名、端点、密钥环境变量名和超时可分别配置。见 .env.example。编剧、分镜、审核与视频的原配置不变。每个实际请求预占一次项目账本额度（默认模式至多一次，自动模式至多两次），不自动重试。仅发送有权交给服务的内容。
+
+POST /api/projects/{project_id}/data/ask 接收 query、mode、limit、rerank、auto、可选 route_profile 和 answer_profile（profile_id 与 version）。最多发送五个片段、每段前 600 字中至多八个句子。服务端把模型选中的编号映射为原句和固定版本引用；无证据、编号越界或新增未支持数字时拒答。校验无法保证每句推论都正确，仍须人工核对。回答状态为 answered、insufficient 或 creative。
+
+可选精排使用 [BGE reranker base 的量化 ONNX 权重](https://huggingface.co/Xenova/bge-reranker-base/tree/280bcc27a84e0b898c251e06fddb25171bd9b101)，仅在本机 CPU 执行。安装 requirements-reranker.txt 后运行 `python -m scripts.setup_reranker`，权重存放于 .runtime，加载时校验摘要。勾选「BGE 精排」或传 rerank=true 对前 max(10, limit) 个片段二次排序，单对文本最多 512 tokens。未安装时关闭开关即可。设 FRAMEPILOT_TEST_RERANK=1 并准备测试库，运行 `python -m pytest -q -s tests/test_data_eval.py` 可复现 24 题对照，不调用问答 API。

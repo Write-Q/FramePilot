@@ -18,7 +18,7 @@ class ChatPlanner:
         self.client = client
 
     def generate(self, config, messages):
-        if config.adapter != 'openai_chat' or config.purpose not in ('text', 'review'):
+        if config.adapter != 'openai_chat' or config.purpose not in ('text', 'review', 'data_answer', 'data_route'):
             raise PlannerError('此执行器仅支持 openai_chat 文本或审核配置。', 'unsupported_adapter')
         key = os.getenv(config.api_key_env, '') if config.api_key_env else ''
         if config.api_key_env and not key:
