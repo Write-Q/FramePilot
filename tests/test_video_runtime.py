@@ -84,6 +84,21 @@ def test_unregistered_adapter_refused_before_queue(video):
     assert runtime.list(project, board['id'])['runs'] == []
 
 
+def test_abandon_while_loading_first_frame_prevents_provider_call(video, monkeypatch):
+    _, runtime, adapter, project, board, request, _ = video
+    run = runtime.create(project, board['id'], request)
+    load = runtime._read_image
+
+    def load_then_abandon(*args):
+        data = load(*args)
+        runtime.abandon(project, board['id'], run['id'])
+        return data
+
+    monkeypatch.setattr(runtime, '_read_image', load_then_abandon)
+    assert runtime.run_once()
+    assert not adapter.submits and snapshot(video)['status'] == 'unknown'
+
+
 def test_submit_persist_then_poll_and_no_implicit_resubmission(video):
     _, runtime, adapter, project, board, request, _ = video
     run = runtime.create(project, board['id'], request)

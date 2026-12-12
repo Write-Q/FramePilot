@@ -18,8 +18,8 @@ def install_editing_routes(router, invoke):
 
     @router.get(base)
     @router.get(base + '/timeline')
-    def summary(project_id: str, storyboard_id: str, version: int | None = None):
-        return invoke(lambda store: EditingService(store).list(project_id, storyboard_id, version))
+    def summary(project_id: str, storyboard_id: str, version: int | None = None, batch: str | None = None):
+        return invoke(lambda store: EditingService(store).list(project_id, storyboard_id, version, batch=batch))
 
     @router.post(base + '/timeline', status_code=201)
     def save(project_id: str, storyboard_id: str, request: TimelineRequest):

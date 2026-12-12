@@ -176,7 +176,7 @@ class EditingService:
             .order_by(t.c.created_at.desc(), t.c.id)).mappings()
         return [self._serialize_export(conn, row) for row in rows]
 
-    def list(self, project, series, version=None):
+    def list(self, project, series, version=None, *, batch=None):
         with self.store.engine.connect().execution_options(isolation_level='REPEATABLE READ') as conn, conn.begin():
             board = self.store._read(conn, project, series)
             row = self._timeline(conn, project, series, version)
@@ -198,13 +198,22 @@ class EditingService:
                             'duration_ms': video['output']['metadata']['duration_ms'],
                             'media_url': f'/api/production/projects/{project}/storyboards/{series}/video-runs/{video["id"]}/media',
                             'output': video['output']})
-            return {'timeline': self._serialize_timeline(conn, row, board) if row else None,
+            result = {'timeline': self._serialize_timeline(conn, row, board) if row else None,
                 'versions': [self._serialize_timeline(conn, item, board) for item in versions],
                 'exports': self._exports(conn, project, series), 'audio': [self._serialize_audio(item) for item in audio],
                 'source_version': board['version'], 'source_confirmed': bool(board['confirmation_effective']),
                 'source_current': bool(board['source_current']), 'confirmed': bool(board['confirmation_effective']),
                 'selected_clips': selected_clips,
                 'local_clips': self.local_clips.list(project, series, conn=conn, board=board)}
+            if batch is not None:
+                from app.production.video_batch import VideoBatches
+                ids = VideoBatches(self.video).rough_selection(conn, project, series, board, batch, selected)
+                by_id = {clip['run_id']: clip for clip in selected_clips}
+                presets = {'16:9': 'landscape', '9:16': 'portrait', '1:1': 'square'}
+                result['rough_cut'] = {'preset': presets[board['content']['aspect_ratio']],
+                    'clips': [{'run_id': identity, 'start_ms': 0, 'end_ms': by_id[identity]['duration_ms'], 'gain': 1}
+                              for identity in ids], 'subtitles': [], 'audio_tracks': []}
+            return result
 
     def save(self, project, series, request):
         request = TimelineRequest.model_validate(request)

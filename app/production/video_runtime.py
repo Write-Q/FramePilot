@@ -1,4 +1,5 @@
 """Durable submit/poll orchestration for explicitly queued production requests."""
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 import hashlib
 import os
@@ -112,11 +113,14 @@ class VideoRuntime:
             raise InvalidProduction('当前视频运行时不接收文本生成或思考参数')
         return adapter
 
-    def create(self, project, series, request):
+    def create(self, project, series, request, *, conn=None, batch=None):
         request = VideoRequest.model_validate(request)
         t = tables['video_runs']
-        fingerprint = digest({'storyboard_id': series, **request.model_dump(mode='json', exclude_none=True)})
-        with self.store.engine.begin() as conn:
+        intent = {'storyboard_id': series, **request.model_dump(mode='json', exclude_none=True)}
+        if batch is not None:
+            intent['batch'] = batch
+        fingerprint = digest(intent)
+        with (self.store.engine.begin() if conn is None else nullcontext(conn)) as conn:
             self.store._project(conn, project, lock=True)
             existing = conn.execute(sa.select(t).where(t.c.project_id == project,
                 t.c.idempotency_key == request.idempotency_key)).mappings().first()
@@ -164,6 +168,8 @@ class VideoRuntime:
                 'video_options': config.video_options.model_dump() if config.video_options else None}
             if redo is not None:
                 manifest['redo'] = redo
+            if batch is not None:
+                manifest['batch'] = batch
             identity = uuid4().hex
             conn.execute(t.insert().values(id=identity, project_id=project, storyboard_version_id=board['version_id'],
                 shot_id=image['shot_id'], shot_key=request.shot_key, first_frame_run_id=image_id,
@@ -235,12 +241,8 @@ class VideoRuntime:
             adapter = self._adapter(config)
             if row['status'] == 'polling':
                 return config, adapter, None
-            board = self.images._board(conn, row['project_id'], row['manifest']['storyboard_id'], row['manifest']['version'])
-            if board['version_id'] != row['storyboard_version_id'] or digest(board['content']) != row['manifest']['board_sha256']:
-                raise ProductionConflict('视频分镜版本已变化')
+            board = self._generation_board(conn, row)
             redo = row['manifest'].get('redo')
-            if not redo and self.images._selected(conn, row['project_id']).get((board['version_id'], row['shot_key'], 'first')) != row['first_frame_run_id']:
-                raise ProductionConflict('已选首帧变化')
             media = domain['media_files']
             images = reference_rows(self, conn, row, board, redo) if redo else [conn.execute(sa.select(media).where(
                 media.c.id == row['first_frame_media_id'], media.c.project_id == row['project_id'])).mappings().one()]
@@ -266,7 +268,17 @@ class VideoRuntime:
             adapter.validate_frame(first_frame)
         return first_frame
 
-    def _redo_ready_to_submit(self, row):
+    def _generation_board(self, conn, row):
+        project, manifest = row['project_id'], row['manifest']
+        board = self.images._board(conn, project, manifest['storyboard_id'], manifest['version'])
+        if board['version_id'] != row['storyboard_version_id'] or digest(board['content']) != manifest['board_sha256']:
+            raise ProductionConflict('视频分镜版本已变化')
+        slot = (board['version_id'], row['shot_key'], 'first')
+        if not manifest.get('redo') and self.images._selected(conn, project).get(slot) != row['first_frame_run_id']:
+            raise ProductionConflict('已选首帧变化')
+        return board
+
+    def _ready_to_submit(self, row):
         project, manifest = row['project_id'], row['manifest']
         t = tables['video_runs']
         with self.store.engine.begin() as conn:
@@ -275,10 +287,9 @@ class VideoRuntime:
                 t.c.status == 'submitting')).scalar_one_or_none()
             if claim != row['claim_id']:
                 return False
-            board = self.images._board(conn, project, manifest['storyboard_id'], manifest['version'])
-            if board['version_id'] != row['storyboard_version_id'] or digest(board['content']) != manifest['board_sha256']:
-                raise ProductionConflict('视频分镜版本已变化')
-            reference_rows(self, conn, row, board, manifest['redo'])
+            board = self._generation_board(conn, row)
+            if manifest.get('redo'):
+                reference_rows(self, conn, row, board, manifest['redo'])
         return True
 
     def _save_output(self, result):
@@ -322,7 +333,7 @@ class VideoRuntime:
             config, adapter, media = context
             if claimed == 'submitting':
                 redo = row['manifest'].get('redo')
-                if redo and not self._redo_ready_to_submit(row):
+                if not self._ready_to_submit(row):
                     return True
                 submit = adapter.submit_referenced if redo else adapter.submit
                 submitted_call = True

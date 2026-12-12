@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {chromium}=require('playwright');
 const root='/api/production/projects/p/storyboards/b/editing';
-async function fixture(t, overrides={}) {
+async function fixture(t, overrides={}, search='') {
   assert.ok(fs.existsSync('app/static/editing.html'),'standalone editing page exists');
   const browser=await chromium.launch({headless:true,...(process.env.FRAMEPILOT_CHROME?{executablePath:process.env.FRAMEPILOT_CHROME}:{})});
   t.after(()=>browser.close());
@@ -15,7 +15,10 @@ async function fixture(t, overrides={}) {
     const req=route.request(), url=new URL(req.url());
     if(url.pathname.startsWith(root)) {
       const headers=req.headers(); const body=req.postData()&&headers['content-type']?.includes('application/json')?JSON.parse(req.postData()):null;calls.push({path:url.pathname,method:req.method(),body,headers});
-      if(req.method()==='GET') return route.fulfill({json:url.pathname.endsWith('/timeline')?state.versions.find(x=>x.version===Number(url.searchParams.get('version'))):state});
+      if(req.method()==='GET') {
+        if(url.searchParams.has('batch')&&state.batchUnavailable)return route.fulfill({status:409,json:{detail:'选片已变化'}});
+        return route.fulfill({json:url.pathname.endsWith('/timeline')?state.versions.find(x=>x.version===Number(url.searchParams.get('version'))):state});
+      }
       if(url.pathname.endsWith('/local-clips')){
         const key=headers['x-idempotency-key'];
         let asset=state.local_clips.find(a=>a.idempotency_key===key);
@@ -39,7 +42,7 @@ async function fixture(t, overrides={}) {
     if(url.pathname.startsWith('/static/'))return route.fulfill({contentType:url.pathname.endsWith('.js')?'text/javascript':'text/css',body:fs.readFileSync('app'+url.pathname,'utf8')});
     return route.fulfill({body:''});
   });
-  await page.goto('http://localhost/editing?project=p&board=b');
+  await page.goto('http://localhost/editing?project=p&board=b'+search);
   await page.waitForFunction(()=>document.querySelector('#source-state').textContent.includes('已确认'));
   return {page,state,calls,setLoseLocal:()=>loseLocal=true,setConflict:()=>conflict=true,setLoseExport:()=>loseExport=true,setExportConflict:()=>exportConflict=true};
 }
@@ -66,6 +69,35 @@ test('选片顺序、原声默认值、裁切字幕音轨及不可变保存',asy
   assert.equal(await page.locator('#exports video').count(),0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'390px无横向溢出');
   if(process.env.FRAMEPILOT_EDITING_SCREENSHOT)await page.screenshot({path:process.env.FRAMEPILOT_EDITING_SCREENSHOT,fullPage:true});
+});
+
+test('批次粗剪只铺本批镜头，保留已有时间线直到明确应用',async t=>{
+  const timeline={version:1,source_version:2,applicable:true,
+    content:{preset:'landscape',clips:[{run_id:'b',start_ms:100,end_ms:1200,gain:1}],subtitles:[],audio_tracks:[]}};
+  const rough={preset:'portrait',clips:[{run_id:'a',start_ms:0,end_ms:4000,gain:1},
+    {run_id:'b',start_ms:0,end_ms:3000,gain:1}],subtitles:[],audio_tracks:[]};
+  const {page,calls,state}=await fixture(t,{timeline,versions:[timeline],rough_cut:rough},'&batch=test-batch');
+  await page.getByRole('button',{name:'工作区',exact:true}).click();
+  await page.evaluate(()=>document.querySelectorAll('main details.studio-tools').forEach(node=>node.open=true));
+  assert.equal(await page.locator('#clips .clip').count(),1);
+  await page.getByRole('button',{name:'应用批次粗剪'}).click();
+  await page.locator('#clips .clip').nth(1).waitFor();
+  assert.equal(await page.locator('#preset').inputValue(),'portrait');
+  assert.equal(calls.some(call=>call.method==='POST'),false);
+  await page.locator('#save').click();
+  await page.waitForFunction(()=>document.getElementById('save-state').textContent.includes('V2 · 已保存'));
+  assert.deepEqual(state.timeline.content,rough);
+  assert.deepEqual(state.versions[0].content,timeline.content);
+});
+
+test('批次粗剪失效时仍加载普通时间线',async t=>{
+  const timeline={version:1,source_version:2,applicable:true,
+    content:{preset:'landscape',clips:[{run_id:'b',start_ms:100,end_ms:1200,gain:1}],subtitles:[],audio_tracks:[]}};
+  const {page}=await fixture(t,{timeline,versions:[timeline],batchUnavailable:true},'&batch=stale');
+  await page.getByRole('button',{name:'工作区',exact:true}).click();
+  assert.match(await page.locator('#message').textContent(),/批次粗剪不可用/);
+  assert.equal(await page.locator('#new-from-batch').isVisible(),false);
+  assert.equal(await page.locator('#clips [data-field=start_ms]').inputValue(),'0.1');
 });
 
 test('换镜保留已有剪辑，短素材须先调整裁切',async t=>{

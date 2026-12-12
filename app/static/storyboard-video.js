@@ -54,6 +54,7 @@ window.StoryboardVideo = (() => {
     }
     for(const input of $('video-runs').querySelectorAll('[data-video-field]'))input.disabled=working||!canSelect()||input.dataset.selectable!=='true'||pendingActions.has(input.dataset.pendingKey);
     window.StoryboardSemanticReview?.availability();
+    window.StoryboardBatch?.availability();
   }
   const seconds=value=>Number.isFinite(value)?(value/1000).toFixed(3):'未知';
   const contentLabels={pending:'待人工审核',reviewed:'人工已审阅',needs_revision:'需修改'};

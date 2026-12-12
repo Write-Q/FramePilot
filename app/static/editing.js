@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   const project = params.get('project'), board = params.get('board');
+  const batch = params.get('batch');
   const base = `/api/production/projects/${encodeURIComponent(project || '')}/storyboards/${encodeURIComponent(board || '')}/editing`;
   const pendingKey = `framepilot:editing:export:${project}:${board}`;
   let data = null, draft = null, saved = '', busy = false, historical = false, pending = null, blocked = false;
@@ -47,6 +48,9 @@
     $('refresh').disabled = busy;
     $('history').disabled = busy || !data;
     $('new-from-selection').disabled = busy || !data || !data.source_current || !data.confirmed;
+    const rough = $('new-from-batch');
+    rough.hidden = !data?.rough_cut;
+    rough.disabled = !editable;
     $('upload').disabled = busy || !data || !data.source_current || !data.confirmed;
     $('audio-file').disabled = $('upload').disabled;
     $('retry-export').disabled = busy || !pending;
@@ -64,6 +68,9 @@
     $('pending-panel').hidden = !pending;
   }
   const total = () => draft.clips.reduce((sum, clip) => sum + clip.end_ms - clip.start_ms, 0);
+  const roughNotice = () => total()>600000
+    ? `本批粗剪共 ${(total()/1000).toFixed(1)} 秒，请先裁切至 600 秒以内再保存。`
+    : '已按分镜顺序铺入本批选片。核对后另存时间线新版本。';
   function changed() { availability(); }
   function numberField(parent, label, item, key, options = {}) {
     const wrap = el('label',label), input = el('input');
@@ -172,15 +179,24 @@
     if(!data.exports?.length)$('exports').append(el('p','还没有导出记录。','empty'));
   }
   async function load(replaceDraft=true) {
-    const result=await api();
+    const includeBatch=batch && (replaceDraft || !data);
+    let result, batchUnavailable=false;
+    try { result=await api(includeBatch ? '?batch='+encodeURIComponent(batch) : ''); }
+    catch(error) {
+      if(!includeBatch||![404,409].includes(error.status))throw error;
+      result=await api();
+      batchUnavailable=true;
+    }
     if(!replaceDraft && data && result.timeline?.version !== data.timeline?.version) {
       blocked=true;
       showError(Error('时间线已在其他页面更新。当前编辑内容仍保留，请点击“重新读取”核对新版本后再保存或导出。'));
     }
-    data={...result,audio:result.audio||[],selected_clips:result.selected_clips||[],local_clips:result.local_clips||[],versions:result.versions||[],exports:result.exports||[]};
+    data={...result,rough_cut:includeBatch?result.rough_cut:data?.rough_cut,audio:result.audio||[],selected_clips:result.selected_clips||[],local_clips:result.local_clips||[],versions:result.versions||[],exports:result.exports||[]};
     $('source-state').textContent=!data.source_current?'上游来源已变化 · 请返回分镜重新确认。':!data.confirmed?'分镜尚未确认 · 请先完成确认。':`分镜 V${data.source_version} · 已确认`;
     $('message').textContent=data.source_current&&data.confirmed?'选用分镜视频或加入本地素材。先整理节奏与声音，再保存并导出。':'当前来源不能用于新导出；已有记录仍可回看。';
-    if(replaceDraft){blocked=false;historical=false;draft=data.timeline?copy(data.timeline.content):selectionDraft();saved=data.timeline?JSON.stringify(draft):'';$('history').value='latest';renderDraft();}
+    if(batchUnavailable)$('message').textContent='批次粗剪不可用，请返回分镜核对选片。这里已读取时间线和历史。';
+    if(replaceDraft){blocked=false;historical=false;draft=data.timeline?copy(data.timeline.content):copy(data.rough_cut||selectionDraft());saved=data.timeline?JSON.stringify(draft):'';$('history').value='latest';renderDraft();}
+    if(includeBatch&&data.rough_cut&&!data.timeline)$('message').textContent=roughNotice();
     const choice=$('history').value;$('history').replaceChildren();const latest=el('option','最新时间线');latest.value='latest';$('history').append(latest);
     data.versions.forEach(version=>{const option=el('option',`V${version.version} · 分镜 V${version.source_version}`);option.value=String(version.version);$('history').append(option);});$('history').value=choice||'latest';
     renderExports();availability();
@@ -205,10 +221,29 @@
   $('add-subtitle').addEventListener('click',()=>{draft.subtitles.push({start_ms:0,end_ms:Math.min(total(),2000),text:''});renderDraft();});
   $('add-audio').addEventListener('click',()=>{draft.audio_tracks.push({asset_id:data.audio[0].id,offset_ms:0,gain:1,loop:false});renderDraft();});
   $('new-from-selection').addEventListener('click',()=>{if(dirty()&&!confirm('将替换尚未保存的编辑。继续吗？'))return;historical=false;draft=selectionDraft();saved=data.timeline?JSON.stringify(data.timeline.content):'';$('history').value='latest';$('history-state').textContent='已从当前选片重新建立，请保存新版本。';renderDraft();});
+  $('new-from-batch').addEventListener('click',()=>{
+    if (dirty() && !confirm('应用批次粗剪会替换尚未保存的编辑。继续吗？')) return;
+    work(async()=>{
+      let fresh;
+      try { fresh=await api('?batch='+encodeURIComponent(batch)); }
+      catch(error) {
+        if(![404,409].includes(error.status))throw error;
+        data.rough_cut=null;
+        $('message').textContent='批次选片已变化，请返回分镜核对。当前时间线仍可编辑。';
+        return;
+      }
+      if(fresh.timeline?.version!==data.timeline?.version)throw Object.assign(Error('时间线已更新，请重新读取。'),{status:409});
+      draft=copy(fresh.rough_cut);
+      data.selected_clips=fresh.selected_clips;
+      data.rough_cut=fresh.rough_cut;
+      renderDraft();
+      $('message').textContent=roughNotice();
+    });
+  });
   $('history').addEventListener('change',()=>{
     const version=$('history').value;
     if(dirty()&&!confirm('查看版本会替换尚未保存的编辑。继续吗？')){$('history').value='latest';return;}
-    work(async()=>{if(version==='latest'){historical=false;draft=data.timeline?copy(data.timeline.content):selectionDraft();saved=data.timeline?JSON.stringify(draft):'';}
+    work(async()=>{if(version==='latest'){historical=false;draft=data.timeline?copy(data.timeline.content):copy(data.rough_cut||selectionDraft());saved=data.timeline?JSON.stringify(draft):'';}
       else{let timeline=data.versions.find(v=>String(v.version)===version);if(!timeline?.content)timeline=await api('/timeline?version='+encodeURIComponent(version));historical=true;draft=copy(timeline.content);saved=JSON.stringify(draft);}
       $('history-state').textContent=historical?'历史版本只读。选择最新时间线继续编辑。':'每次保存都会保留独立版本。';renderDraft();});
   });
