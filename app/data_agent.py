@@ -1,12 +1,14 @@
 """Project-scoped text retrieval. All positions are Unicode code point offsets."""
 from hashlib import blake2s
 from math import isfinite
+from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import text
 from app.data_embedding import DataSettings, OllamaEmbedding
+from app.data_ranking import BM25Index, CANDIDATES, fuse
 
 SIZE, OVERLAP = 480, 64
 
@@ -71,6 +73,7 @@ class Source(Input):
 class Query(Input):
     query: str = Field(max_length=500)
     limit: int = Field(default=5, ge=1, le=20)
+    mode: Literal['semantic', 'bm25', 'hybrid'] = 'semantic'
 
 
 LATEST = """
@@ -135,6 +138,8 @@ def make_router(model=None, searcher=None, *, settings=None):
         size, overlap = cfg.chunk_size, cfg.overlap
         model = model or (CharacterEmbedding() if cfg.model == 'hash' else OllamaEmbedding(cfg))
     searcher = searcher or PgVectorSearch()
+    # Hold one immutable index per app. Check project and all visible version IDs on every read.
+    cached = (None, None)
     router = APIRouter(prefix='/api/projects/{project_id}/data', tags=['DataAgent'])
 
     def check(conn, project_id, lock=False):
@@ -217,17 +222,45 @@ def make_router(model=None, searcher=None, *, settings=None):
 
     @router.post('/search')
     def search(project_id: str, query: Query, request: Request):
+        nonlocal cached
         engine = request.app.state.stories.repo.engine
-        with engine.connect() as conn:
-            check(conn, project_id)
-            if not conn.scalar(text("SELECT EXISTS (SELECT FROM pg_extension WHERE extname='vector')")):
-                raise HTTPException(503, '当前库未启用 pgvector，请参阅 docs/postgresql.md')
-        vector = encode(model, [query.query], query=True)[0]
+        vector = None
+        if query.mode != 'bm25':
+            with engine.connect() as conn:
+                check(conn, project_id)
+                if not conn.scalar(text("SELECT EXISTS (SELECT FROM pg_extension WHERE extname='vector')")):
+                    raise HTTPException(503, '当前库未启用 pgvector，可切换到关键词检索')
+            vector = encode(model, [query.query], query=True)[0]
+        count = CANDIDATES if query.mode == 'hybrid' else query.limit
+        # Both channels see the same committed versions, even during a concurrent import.
         with engine.connect().execution_options(isolation_level='REPEATABLE READ') as conn:
             check(conn, project_id)
-            if any(not r.indexed for r in sources_for(conn, project_id, model)):
-                raise HTTPException(409, '存在未使用当前模型索引的资料，请重建后再检索')
-            return searcher.search(conn, project_id, model, vector, query.limit)
+            if vector is not None:
+                sources = sources_for(conn, project_id, model)
+                if any(not r.indexed for r in sources):
+                    raise HTTPException(409, '请重建缺失的模型索引，或切换到关键词检索')
+                semantic = searcher.search(conn, project_id, model, vector, count)
+                if query.mode == 'semantic':
+                    return semantic
+            else:
+                sources = conn.execute(text(LATEST), dict(project=project_id)).mappings().all()
+            key = project_id, tuple(r.id for r in sources)
+            previous, index = cached
+            if key != previous:
+                rows = conn.execute(text(f"""
+                    WITH active AS ({LATEST})
+                    {REFERENCE}
+                    FROM active a JOIN fp_data_versions v ON v.id=a.id
+                    JOIN fp_data_chunks c ON c.version_id=v.id
+                    ORDER BY v.title, c.ordinal
+                """), dict(project=project_id)).mappings().all()
+        if key != previous:
+            index = BM25Index(rows)
+            cached = key, index
+        keywords = index.search(query.query, count)
+        if query.mode == 'bm25':
+            return keywords
+        return fuse(semantic, keywords, query.limit)
 
     @router.get('/versions/{vid}/chunks/{ordinal}')
     def reference(project_id: str, vid: UUID, ordinal: int, request: Request):

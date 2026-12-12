@@ -13,3 +13,4 @@ psycopg[binary,pool]==3.3.6
 Pillow==13.0.0
 av==19.0.2
 imageio-ffmpeg==0.6.0
+jieba==0.42.1

@@ -19,6 +19,7 @@ iniconfig==2.3.0
 Pillow==13.0.0
 av==19.0.2
 imageio-ffmpeg==0.6.0
+jieba==0.42.1
 jiter==0.17.0
 jsonpatch==1.33
 jsonpointer==3.1.1
