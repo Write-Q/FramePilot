@@ -28,7 +28,17 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('article').count(),1);
     assert.equal(await page.textContent('mark'),Array.from(body).slice(416).join(''));
     assert.equal(await page.textContent('#original'),body);
+    await page.click('#reader button');
+    assert.match(await page.textContent('article'), /RRF 融合分/);
+    assert.match(await page.textContent('.match'), /语义第 1 名 · 关键词第 1 名 · 命中词/);
     await page.setViewportSize({width:390,height:844});
+    for(const [name, metric] of [['关键词','BM25 得分'],['语义','余弦相似度'],['混合','RRF 融合分']]){
+      await page.getByText(name,{exact:true}).click();
+      assert.equal(await page.locator('article').count(),0);
+      await page.click('#finder button');
+      await page.waitForSelector('article');
+      assert.ok((await page.textContent('article')).includes(metric));
+    }
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390));
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

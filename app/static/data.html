@@ -12,6 +12,19 @@ header{display:flex;justify-content:space-between;align-items:center;gap:1rem}
 h1,h2,p{margin:0 0 .6rem}h1{font-size:28px}h2{font-size:19px}
 aside,small,#status{font-size:14px;color:#496454}
 .grid{display:grid;grid-template-columns:2fr 3fr;gap:5vw}
+.grid>*{min-width:0}
+.modes{display:flex;gap:4px;background:#e4eae0;padding:4px;border-radius:10px}
+.modes label{flex:1;position:relative;text-align:center;cursor:pointer}
+.modes input{position:absolute;width:1px;height:1px;opacity:0}
+.modes span{display:block;padding:7px 0;border-radius:7px}
+.modes input:checked+span{background:white;color:#185b46;font-weight:650;box-shadow:0 1px 3px #213b3226}
+.modes input:focus-visible+span{outline:2px solid #185b46}
+#hint{display:block;margin:8px 0 14px}
+.actions,.actions label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.actions{justify-content:space-between}
+#limit{width:74px;margin:0}
+article small{display:block;margin-bottom:6px}
+article .match{color:#185b46}
 input,textarea,button{font:inherit;border:1px solid #bac9bd;padding:9px 12px;border-radius:7px}
 input,textarea{display:block;width:100%;margin:4px 0 14px;background:white}
 button{background:#185b46;color:white;cursor:pointer;border:0}
@@ -40,9 +53,17 @@ dialog::backdrop{background:#102b2588}dialog button{position:sticky;top:0;float:
 <form id="finder">
 <h2>查找原文</h2>
 <p><small id="settings">读取检索配置中…</small></p>
+<div class="modes" role="radiogroup" aria-label="检索方式">
+<label><input type="radio" name="mode" value="hybrid" checked><span>混合</span></label>
+<label><input type="radio" name="mode" value="semantic"><span>语义</span></label>
+<label><input type="radio" name="mode" value="bm25"><span>关键词</span></label>
+</div>
+<small id="hint"></small>
 <input aria-label="检索词" id="query" required maxlength="500" placeholder="例如，北门开放时间">
+<div class="actions">
 <label>最多返回片段数<input id="limit" type="number" min="1" max="20" required value="5"></label>
 <button>检索资料</button>
+</div>
 </form>
 <div id="hits"></div>
 </section>
@@ -53,6 +74,19 @@ dialog::backdrop{background:#102b2588}dialog button{position:sticky;top:0;float:
 const get = id => document.getElementById(id);
 const project = new URLSearchParams(location.search).get('project');
 const root = '/api/projects/'+encodeURIComponent(project)+'/data';
+const modes=get('finder').elements.namedItem('mode');
+const hints={
+  hybrid:'用 RRF 合并语义和关键词排名。适合同时包含问题和专有名词的查询。',
+  semantic:'按向量余弦相似度排序。试试用自己的话描述想找的内容。',
+  bm25:'按 BM25 得分排序。可输入型号、版本号或正文中的原词，无需调用模型。'
+};
+function showHint(){ get('hint').textContent=hints[modes.value]; }
+showHint();
+for(const radio of modes) radio.onchange=()=>{
+  showHint();
+  get('hits').replaceChildren();
+  get('status').textContent='';
+};
 get('project').textContent = '项目编号 '+(project || '缺失');
 function element(tag, value){
   const node=document.createElement(tag);
@@ -80,7 +114,12 @@ async function list(){
   const cfg=await api('/settings');
   const label=cfg.model==='hash'?'本地字符匹配':cfg.model+' · 本地语义检索';
   get('settings').textContent=label+' · '+cfg.dimensions+' 维 · 每块 '+cfg.chunk_size+' 字，重叠 '+cfg.overlap+' 字'
-    +(cfg.pgvector?'。请核对原文。':'。当前库未启用 pgvector，无法检索。');
+    +(cfg.pgvector?'。请核对原文。':'。当前库未启用 pgvector，仅可使用关键词检索。');
+  if(!cfg.pgvector){
+    modes.value='bm25';
+    for(const radio of modes) radio.disabled=radio.value!=='bm25';
+    showHint();
+  }
   const records=await api('/sources');
   get('sources').replaceChildren(...records.map(r=>{
     const row=element('li',r.title+' · v'+r.version);
@@ -118,7 +157,7 @@ get('importer').onsubmit=e=>{
     return (data.created?'已保存版本 ':'内容未变，保留版本 ')+data.version;
   });
 };
-function result(hit){
+function result(hit,mode){
   const item=document.createElement('article');
   const label=hit.title+' · v'+hit.version+' · 片段 '+hit.ordinal;
   const open=element('button','查看原文');
@@ -131,15 +170,32 @@ function result(hit){
     get('reader').showModal();
     mark.scrollIntoView({block:'center'});
   });
-  item.append(element('h2',label),element('small','第 '+(hit.begin_at+1)+'–'+hit.end_at+' 字 · 相似度 '+hit.score.toFixed(3)),element('p',hit.quote),open);
+  const metric={hybrid:'RRF 融合分',semantic:'余弦相似度',bm25:'BM25 得分'}[mode];
+  item.append(element('h2',label),element('small','第 '+(hit.begin_at+1)+'–'+hit.end_at+' 字 · '+metric+' '+hit.score.toFixed(mode==='hybrid'?5:3)));
+  const evidence=[];
+  if(hit.ranks){
+    for(const [key,name] of Object.entries({semantic:'语义',bm25:'关键词'})){
+      const rank=hit.ranks[key];
+      evidence.push(name+(rank?'第 '+rank+' 名':'未入选'));
+    }
+  }
+  if(hit.matched_terms?.length) evidence.push('命中词 '+hit.matched_terms.join('、'));
+  if(evidence.length){
+    const note=element('small',evidence.join(' · '));
+    note.className='match';
+    item.append(note);
+  }
+  item.append(element('p',hit.quote),open);
   return item;
 }
 get('finder').onsubmit=e=>{
   e.preventDefault();
   run(async()=>{
     get('hits').replaceChildren();
-    const hits=await api('/search',{query:get('query').value,limit:Number(get('limit').value)});
-    get('hits').replaceChildren(...hits.map(result));
+    const mode=modes.value;
+    const hits=await api('/search',{query:get('query').value,limit:Number(get('limit').value),mode});
+    if(modes.value!==mode) return;
+    get('hits').replaceChildren(...hits.map(hit=>result(hit,mode)));
     return hits.length?'返回 '+hits.length+' 个片段':'未找到匹配片段';
   });
 };

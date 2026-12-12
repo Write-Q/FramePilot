@@ -62,7 +62,7 @@ ollama pull qwen3-embedding:0.6b
 
 迁移 0015 在服务器提供 vector 时尝试创建扩展，需要相应权限。普通 PG 仍可存入资料，检索返回 503。若后续安装扩展包，请让库管理员在目标库执行 `CREATE EXTENSION IF NOT EXISTS vector;`，已运行的迁移不会重跑。变更已有业务库前先备份并验证恢复，不要直接替换运行中的数据库容器。
 
-API 前缀为 `/api/projects/{project_id}/data`。GET /sources 查看最新版本，POST /sources 接收 title 和 body，POST /search 接收 query 和可选 limit，GET /versions/{version_id}/chunks/{ordinal} 返回原文与从零计数、左闭右开的字符区间。文本上限 5 万字符，默认按 480 字分块、重叠 64 字，跳过纯空白块。版本与分块同事务提交。向量以 real[] 保存，按模型标识过滤后转为 vector 做精确余弦计算，适合小规模验证。
+API 前缀为 `/api/projects/{project_id}/data`。GET /sources 查看最新版本，POST /sources 接收 title 和 body，POST /search 接收 query 和可选的 limit、mode，GET /versions/{version_id}/chunks/{ordinal} 返回原文与从零计数、左闭右开的字符区间。文本上限 5 万字符，默认按 480 字分块、重叠 64 字，跳过纯空白块。版本与分块同事务提交。向量以 real[] 保存，按模型标识过滤后转为 vector 做精确余弦计算，适合小规模验证。
 
 ### 模型与参数
 
@@ -77,6 +77,22 @@ API 前缀为 `/api/projects/{project_id}/data`。GET /sources 查看最新版�
 
 0.6B 是模型规模。切换 Qwen3 的 4b 或 8b 标签需要先下载模型，用 `(Invoke-RestMethod http://127.0.0.1:11434/api/tags).models | Select-Object name,digest` 查看摘要，确认实际输出维度。维度配置用于校验输出，不会裁剪向量。只实测了 0.6b。需要复现离线基线时显式使用 FRAMEPILOT_DATA_MODEL=hash。
 
-0016 从旧分块迁出向量，按版本、片段序号、模型标识保存。GET /settings 检查配置，GET /sources 的 indexed 表示当前模型索引是否齐全。POST /versions/{version_id}/reindex 只对本项目最新版生效。重建期间不持有项目行锁，提交前重新检查版本，失败不影响旧索引。存在未完成索引的资料时检索返回 409，避免静默漏检。降级到 0015 遇到额外模型索引时会拒绝执行。
+0016 从旧分块迁出向量，按版本、片段序号、模型标识保存。GET /settings 检查配置，GET /sources 的 indexed 表示当前模型索引是否齐全。POST /versions/{version_id}/reindex 只对本项目最新版生效。重建期间不持有项目行锁，提交前重新检查版本，失败不影响旧索引。存在未完成索引的资料时语义和混合检索返回 409，避免静默漏检。降级到 0015 遇到额外模型索引时会拒绝执行。
 
 仅支持本机单用户，项目编号不具备身份认证能力。未接入 PDF、问答、资料删除和视频联动。
+
+### 比较三种检索方式
+
+升级后用项目依赖文件安装 jieba 0.42.1 并重启服务。无需改表或重新导入资料。在「项目资料」中输入同一问题，切换模式后再次点击检索，按原文判断哪种方法找得更准。
+
+| 页面模式 | POST /search 的 mode | 返回的 score |
+| --- | --- | --- |
+| 混合（页面默认） | hybrid | 两路各选前 20 个，按片段累加 1 / (60 + 名次)，再截取 limit |
+| 语义（API 省略 mode 时默认） | semantic | 向量余弦相似度 |
+| 关键词 | bm25 | BM25 分数，k1 为 1.2，b 为 0.75 |
+
+分数不能跨模式比较。混合结果的 ranks 和 scores 给出各路名次与原始分，缺失表示该路未入选。关键词命中时用 matched_terms 返回分词结果中的匹配项。融合分相同时优先关键词名次。原文引用继续使用 version_id 和 ordinal。
+
+关键词模式只查已导入的正文，不依赖 Ollama 或 vector 扩展。中文使用 jieba 搜索分词，英文、版本号和编号保留如 FP-429、1.5 等完整词项。内存只缓存最近一个项目的索引，按最新版本 ID 集合核验，切换项目或更新资料后首次查询会重建。适合小规模资料库，尚未做大库压测。
+
+复验时将 TEST_DATABASE_URL 指向独立的 pgvector 测试服务器，启动 Ollama，设置 FRAMEPILOT_TEST_OLLAMA=1，执行 `python -m pytest -q -s tests/test_data_ranking.py`。每题标注一个相关片段，输出首位命中比例、Recall@3、MRR@3 和每题排名（0 表示前三名未命中）。
