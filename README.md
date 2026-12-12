@@ -106,7 +106,7 @@ $env:NODE_PATH = (Resolve-Path .runtime/browser-tests/node_modules).Path
 如需使用已有 Chromium，可设置 `FRAMEPILOT_CHROME` 为可执行文件路径；`FRAMEPILOT_UI_ARTIFACTS` 可指定浏览器截图输出目录。
 
 阅读顺序：`domain.py → workflow.py → service.py → models.py/storage.py → provider.py → main.py`。
-字段与关键函数已补充中文注释。[架构记录](docs/architecture.md)保留历史阶段，数据库部分以本页和迁移说明为准。
+字段与关键函数已补充中文注释。当前按本页和[迁移说明](docs/postgresql.md)使用 PostgreSQL 单库。已确定的[双数据库架构](docs/architecture.md)由 MySQL 承载 VideoAgent，PostgreSQL 承载 DataAgent，按阶段实施。
 
 可选的 `scripts/smoke_deepseek.py` 会真实调用 DeepSeek，使用独立 `SMOKE_DATABASE_URL`，最多两次请求；不是质量评测。本轮迁移没有执行该付费脚本。
 `.env`、`data/`、`.runtime/` 不进入 Git；连接密码和故事数据不要提交到仓库。
