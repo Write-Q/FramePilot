@@ -2,7 +2,7 @@
 
 ## 选型与边界
 
-业务数据使用 PostgreSQL + SQLAlchemy；Alembic 管理业务表版本。LangGraph 使用官方 PostgresSaver，检查点表由 `setup()` 管理。两套表同库但职责分开。当前没有安装 pgvector，RAG 阶段再引入。
+业务数据使用 PostgreSQL + SQLAlchemy；Alembic 管理业务表版本。LangGraph 使用官方 PostgresSaver，检查点表由 `setup()` 管理。两套表同库但职责分开。默认镜像仍为普通 PostgreSQL 17。DataAgent 检索需要 pgvector。
 
 原稿、当前稿、暂停编号和历史问题仍保留在 JSONB 快照中，维持现有 API。项目标识、版本号、额度、时间和账本关联独立建列，并有主键、外键、检查约束和查询索引。此迁移没有把人物/场景拆成实体库。
 
@@ -46,3 +46,25 @@ Start-Process -FilePath "$env:WINDIR\explorer.exe" -ArgumentList '"C:\Users\blan
 ```
 
 再检查 `docker version` 和 `docker ps`。若仍失败，先核对日志，不循环重启、删除 runtime/socket 或重置数据。
+
+## DataAgent 独立试用
+
+在新的 PowerShell 窗口中运行下列命令。使用未占用的端口、全新的 Compose 项目名和独立数据卷。原工作台仍指向原数据库，两个库不会自动共享项目。先确认项目名未被使用，保留当前窗口中的密码以便后续连接。
+
+```powershell
+$env:FRAMEPILOT_POSTGRES_IMAGE='pgvector/pgvector:pg17'
+$env:POSTGRES_PORT='55469'
+$env:POSTGRES_PASSWORD=[guid]::NewGuid().ToString('N')
+docker compose -p framepilot-data-demo up -d --wait db
+$env:DATABASE_URL="postgresql://framepilot:$($env:POSTGRES_PASSWORD)@127.0.0.1:55469/framepilot"
+.\.venv\Scripts\python.exe -m scripts.init_db
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8011
+```
+
+打开 http://127.0.0.1:8011 ，展开「创作输入与项目切换」，用原稿直接制作创建试用项目。点击项目编号下的「项目资料」，粘贴或选择 UTF-8 TXT、Markdown，保存后输入原文关键词，点击「查看原文」。同名更新只检索最新版，旧引用仍可按项目、版本 UUID 和片段序号回查。停止服务后可用同一窗口执行 `docker compose -p framepilot-data-demo stop db`。重复启动已有试用库时需复用初始密码。
+
+迁移 0015 在服务器提供 vector 时尝试创建扩展，需要相应权限。普通 PG 仍可存入资料，检索返回 503。若后续安装扩展包，请让库管理员在目标库执行 `CREATE EXTENSION IF NOT EXISTS vector;`，已运行的迁移不会重跑。变更已有业务库前先备份并验证恢复，不要直接替换运行中的数据库容器。
+
+API 前缀为 `/api/projects/{project_id}/data`。GET /sources 查看最新版本，POST /sources 接收 title 和 body，POST /search 接收 query 和可选 limit，GET /versions/{version_id}/chunks/{ordinal} 返回原文与从零计数、左闭右开的字符区间。文本上限 5 万字符，按 480 字分块、重叠 64 字，跳过纯空白块。版本与分块同事务提交。向量以 real[] 保存，按模型标识过滤后转为 vector 做精确余弦计算，适合小规模验证。
+
+默认用本地单字与双字哈希，可能因碰撞误匹配，分数不表示事实可信度。替换 make_router 的模型需提供唯一 name（含版本）、dimensions 和 encode，变更后重新导入资料。仅支持本机单用户，项目编号不具备身份认证能力。未接入 PDF、问答、资料删除和视频生成。

@@ -36,3 +36,39 @@ def test_data_retrieval(database_url):
         assert client.post(a+'/search', json=query).json()[0]['version'] == 2
         assert client.get(a+path).json()['body'] == body
         assert client.get('/api/projects/missing/data/sources').status_code == 404
+
+
+def test_data_browser(database_url):
+    import os
+    import shutil
+    import socket
+    import subprocess
+    import time
+    from threading import Thread
+    import pytest
+    import uvicorn
+    from tests.test_story import FakeModel
+
+    node = shutil.which('node')
+    if not node or subprocess.run([node, '-e', "require.resolve('playwright')"], capture_output=True).returncode:
+        pytest.skip('需要 Node 和 Playwright')
+    app = create_app(database_url=database_url, provider=FakeModel())
+    listener = socket.socket()
+    listener.bind(('127.0.0.1', 0))
+    url = f'http://127.0.0.1:{listener.getsockname()[1]}'
+    server = uvicorn.Server(uvicorn.Config(app, host='127.0.0.1', log_level='error'))
+    web = Thread(target=lambda: server.run(sockets=[listener]), daemon=True)
+    web.start()
+    try:
+        deadline = time.monotonic() + 15
+        while not server.started:
+            assert web.is_alive() and time.monotonic() < deadline
+            time.sleep(.05)
+        with app.state.stories.repo.engine.connect() as conn:
+            if not conn.scalar(text("SELECT EXISTS (SELECT FROM pg_extension WHERE extname='vector')")):
+                pytest.skip('需要 pgvector')
+        subprocess.run([node, 'tests/data-workbench.cjs'], check=True, timeout=50,
+                       env=dict(os.environ, FRAMEPILOT_UI_URL=url))
+    finally:
+        server.should_exit = True
+        web.join(10)

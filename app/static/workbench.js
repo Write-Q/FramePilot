@@ -54,6 +54,12 @@ async function render(value,{discardDraft=false}={}){
  clearActionMessage();
  if(project?.id!==value.id)activeFacet='theme';project=value;const s=value.state;
  $('output').hidden=false;$('project-id').value=value.id;localStorage.setItem('framepilot:last-project',value.id);
+ let dataLink=$('data-link');
+ if(!dataLink){
+  dataLink=el('a','项目资料 ↗');dataLink.id='data-link';dataLink.target='_blank';dataLink.rel='noopener';
+  $('identifier').after(dataLink);
+ }
+ dataLink.href='/static/data.html?project='+encodeURIComponent(value.id);
  let storyboardLink=$('storyboard-link');
  if(!storyboardLink){storyboardLink=el('a','进入分镜工作台 ↗');storyboardLink.id='storyboard-link';$('export').parentElement.append(document.createTextNode(' · '),storyboardLink);}
  storyboardLink.href='/storyboard?project='+encodeURIComponent(value.id);

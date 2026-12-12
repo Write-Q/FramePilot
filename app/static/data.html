@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>项目资料 · FramePilot</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f6f1;color:#213b32;font:16px/1.65 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:4vw}
+header,form,article{border-bottom:1px solid #ccd7cc;padding:18px 0}
+header{display:flex;justify-content:space-between;align-items:center;gap:1rem}
+h1,h2,p{margin:0 0 .6rem}h1{font-size:28px}h2{font-size:19px}
+aside,small,#status{font-size:14px;color:#496454}
+.grid{display:grid;grid-template-columns:2fr 3fr;gap:5vw}
+input,textarea,button{font:inherit;border:1px solid #bac9bd;padding:9px 12px;border-radius:7px}
+input,textarea{display:block;width:100%;margin:4px 0 14px;background:white}
+button{background:#185b46;color:white;cursor:pointer;border:0}
+button:disabled{opacity:.55}article button{background:#e0eadf;color:#164832}
+pre,p,li,h2,small{overflow-wrap:anywhere;white-space:pre-wrap}
+pre{font:inherit}dialog{width:min(740px,92vw);border:none;border-radius:12px;padding:24px}
+dialog::backdrop{background:#102b2588}dialog button{position:sticky;top:0;float:right}
+@media(max-width:720px){.grid{display:flex;flex-direction:column-reverse}main{padding:5vw}}
+</style>
+<main>
+<header><div><h1>项目资料</h1><small id="project"></small></div><strong>FramePilot</strong></header>
+<p id="status" role="status"></p>
+<div class="grid">
+<aside>
+<form id="importer">
+<h2>导入文本</h2>
+<label>本地文件（UTF-8）<input type="file" id="file" accept=".txt,.md,.markdown"></label>
+<label>资料名称<input id="title" required maxlength="160" placeholder="例如，展馆开放说明"></label>
+<label>原文<textarea id="body" rows="8" required maxlength="50000" placeholder="也可以直接粘贴文本，最多 5 万字"></textarea></label>
+<p>同名更新会保留旧版。请仅导入有权使用的资料。</p>
+<button>保存到本项目</button>
+</form>
+<h2>当前资料</h2><ul id="sources"></ul>
+</aside>
+<section>
+<form id="finder">
+<h2>查找原文</h2>
+<p><small>本地字符匹配 · pgvector 余弦排序。请使用资料中的关键词，并核对原文。</small></p>
+<input aria-label="检索词" id="query" required maxlength="500" placeholder="例如，北门开放时间">
+<button>检索资料</button>
+</form>
+<div id="hits"></div>
+</section>
+</div>
+<dialog id="reader"><button onclick="this.parentElement.close()">关闭</button><h2 id="caption"></h2><pre id="original"></pre></dialog>
+</main>
+<script>
+const get = id => document.getElementById(id);
+const project = new URLSearchParams(location.search).get('project');
+const root = '/api/projects/'+encodeURIComponent(project)+'/data';
+get('project').textContent = '项目编号 '+(project || '缺失');
+function element(tag, value){
+  const node=document.createElement(tag);
+  node.textContent=value;
+  return node;
+}
+async function api(path, body){
+  const response=await fetch(root+path,body ? {
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+  } : {});
+  if(response.status===500) throw Error('请检查数据库连接及迁移状态。');
+  const data=await response.json();
+  if(!response.ok) throw Error(typeof data.detail==='string'?data.detail:'请检查文本长度和内容。');
+  return data;
+}
+async function run(task){
+  get('status').textContent='处理中…';
+  document.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try { get('status').textContent=await task() || ''; }
+  catch(error){ get('status').textContent=error.message; }
+  finally { document.querySelectorAll('button').forEach(b=>b.disabled=false); }
+}
+async function list(){
+  const records=await api('/sources');
+  get('sources').replaceChildren(...records.map(r=>element('li',r.title+' · v'+r.version)));
+  if(!records.length) get('sources').textContent='暂无资料';
+}
+get('file').onchange=()=>run(async()=>{
+  const file=get('file').files[0];
+  if(!file) return;
+  if(file.size>200000) throw Error('文件过大，请拆分后导入。');
+  const value=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+  if(Array.from(value).length>50000) throw Error('原文超过 5 万字。');
+  get('title').value=file.name;
+  get('body').value=value;
+});
+get('importer').onsubmit=e=>{
+  e.preventDefault();
+  run(async()=>{
+    const data=await api('/sources',{title:get('title').value,body:get('body').value});
+    get('hits').replaceChildren();
+    await list();
+    return (data.created?'已保存版本 ':'内容未变，保留版本 ')+data.version;
+  });
+};
+function result(hit){
+  const item=document.createElement('article');
+  const label=hit.title+' · v'+hit.version+' · 片段 '+hit.ordinal;
+  const open=element('button','查看原文');
+  open.onclick=()=>run(async()=>{
+    const ref=await api('/versions/'+hit.version_id+'/chunks/'+hit.ordinal);
+    const chars=Array.from(ref.body);
+    const mark=element('mark',ref.quote);
+    get('caption').textContent=label;
+    get('original').replaceChildren(chars.slice(0,ref.begin_at).join(''),mark,chars.slice(ref.end_at).join(''));
+    get('reader').showModal();
+    mark.scrollIntoView({block:'center'});
+  });
+  item.append(element('h2',label),element('small','第 '+(hit.begin_at+1)+'–'+hit.end_at+' 字 · 相似度 '+hit.score.toFixed(3)),element('p',hit.quote),open);
+  return item;
+}
+get('finder').onsubmit=e=>{
+  e.preventDefault();
+  run(async()=>{
+    get('hits').replaceChildren();
+    const hits=await api('/search',{query:get('query').value});
+    get('hits').replaceChildren(...hits.map(result));
+    return hits.length?'返回 '+hits.length+' 个片段':'未找到匹配片段';
+  });
+};
+run(list);
+</script>
+</html>

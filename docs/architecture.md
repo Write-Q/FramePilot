@@ -2,7 +2,7 @@
 
 **已确定的目标**是 VideoAgent 使用 MySQL，DataAgent 使用 PostgreSQL。DataAgent 首版用 pgvector 做向量检索，保留将检索独立到 Milvus 等专用向量数据库的能力。这样可以分别演进视频制作和资料检索，同时让首版资料、分块和向量共用一套事务与备份机制。
 
-**当前运行状态**为 PostgreSQL 单库，业务表和 LangGraph 检查点分开管理。现有部署仍按 [PostgreSQL 迁移说明](postgresql.md)启动。MySQL 迁移、pgvector 接入和跨库同步均待实施。
+**当前运行状态**为 PostgreSQL 单库，业务表和 LangGraph 检查点分开管理。现有部署仍按 [PostgreSQL 迁移说明](postgresql.md)启动。DataAgent 已接入可选的 pgvector，MySQL 迁移和跨库同步仍待实施。首期以项目 ID 隔离本机私有资料，使用独立版本与分块表。检索实现封装在 PgVectorSearch，尚无多用户授权、跨库权限服务或异步索引。
 
 ## 数据归属与一致性设计
 
