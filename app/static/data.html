@@ -54,6 +54,10 @@ dialog::backdrop{background:#102b2588}dialog button{position:sticky;top:0;float:
 <button>保存到本项目</button>
 </form>
 <h2>当前资料</h2><ul id="sources"></ul>
+<h2>创作依据</h2>
+<p>选择后可在编剧或分镜中使用，不会自动提交模型。</p>
+<div id="pins"></div>
+<p><a id="writer-link">返回编剧</a> · <a id="board-link">进入分镜</a></p>
 </aside>
 <section>
 <form id="finder">
@@ -90,6 +94,8 @@ dialog::backdrop{background:#102b2588}dialog button{position:sticky;top:0;float:
 const get = id => document.getElementById(id);
 const project = new URLSearchParams(location.search).get('project');
 const root = '/api/projects/'+encodeURIComponent(project)+'/data';
+get('writer-link').href='/?project='+encodeURIComponent(project);
+get('board-link').href='/storyboard?project='+encodeURIComponent(project);
 const modes=get('finder').elements.namedItem('mode');
 const hints={
   hybrid:'用 RRF 合并语义和关键词排名。适合同时包含问题和专有名词的查询。',
@@ -154,6 +160,24 @@ async function list(){
     return row;
   }));
   if(!records.length) get('sources').textContent='暂无资料';
+  showPins(await api('/pins'));
+}
+async function pin(row,method){
+  const res=await fetch(root+'/pins/'+row.version_id+'/'+row.ordinal,{method});
+  const data=await res.json();
+  if(!res.ok) throw Error(data.detail||'保存失败，请刷新后重试');
+  showPins(data);
+  return method==='PUT'?'已加入创作依据，回到编剧或分镜后可刷新查看。':'已移除，历史引用不受影响。';
+}
+function showPins(rows){
+  get('pins').replaceChildren(...rows.map(row=>{
+    const item=element('details','');
+    const remove=element('button','移出创作依据');
+    remove.onclick=()=>run(()=>pin(row,'DELETE'));
+    item.append(element('summary',row.title+' · v'+row.version+' · 片段 '+row.ordinal+(row.current?'':'（已有新版）')),
+      element('p',row.quote),remove);
+    return item;
+  }));
 }
 get('file').onchange=()=>run(async()=>{
   const file=get('file').files[0];
@@ -204,7 +228,9 @@ function result(hit,mode){
   }
   if(hit.excerpts) item.append(element('blockquote',hit.excerpts.join('\n')));
   else item.append(element('p',hit.quote));
-  item.append(open);
+  const save=element('button','加入创作依据');
+  save.onclick=()=>run(()=>pin(hit,'PUT'));
+  item.append(open,document.createTextNode(' '),save);
   return item;
 }
 get('finder').onsubmit=e=>{

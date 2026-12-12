@@ -39,7 +39,7 @@ def test_data_retrieval(database_url):
         assert client.get('/api/projects/missing/data/sources').status_code == 404
 
 
-def test_data_browser(database_url):
+def test_data_browser(database_url, monkeypatch):
     import os
     import shutil
     import socket
@@ -49,11 +49,15 @@ def test_data_browser(database_url):
     import pytest
     import uvicorn
     from tests.test_story import FakeModel
+    from tests.test_storyboard_generation import Planner
 
     node = shutil.which('node')
     if not node or subprocess.run([node, '-e', "require.resolve('playwright')"], capture_output=True).returncode:
         pytest.skip('需要 Node 和 Playwright')
-    app = create_app(database_url=database_url, provider=FakeModel(), data_settings=DataSettings(model='hash'))
+    monkeypatch.setenv('FRAMEPILOT_DATA_ANSWER_KEY_ENV', 'QA_FIXTURE_KEY')
+    monkeypatch.setenv('QA_FIXTURE_KEY', 'not-a-real-key')
+    app = create_app(database_url=database_url, provider=FakeModel(), data_settings=DataSettings(model='hash'),
+                     storyboard_provider=Planner(), data_planner=Planner(dict(answer='北门每天九点开馆',evidence=[1])))
     listener = socket.socket()
     listener.bind(('127.0.0.1', 0))
     url = f'http://127.0.0.1:{listener.getsockname()[1]}'

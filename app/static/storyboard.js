@@ -29,6 +29,8 @@ function availability() {
     if(current) editingLink.href = '/editing?project=' + encodeURIComponent(project.id) + '&board=' + encodeURIComponent(current.id);
   }
   const pending=project&&readMemory(pendingScope());
+  const evidencePanel=$('evidence-panel');
+  if(evidencePanel)evidencePanel.hidden=!!pending;
   $('generate').disabled=working || !project || project.state.status!=='confirmed' || project.state.mode==='direct' || project.state.reviewed_version!==project.state.version || !$('profile').value;
   for(const el of $('shot-form').querySelectorAll('input,textarea,select'))el.disabled=working||readonly();
   $('edit-title').disabled=working||readonly();
@@ -78,6 +80,7 @@ async function loadProject(id) {
   if(!allowDiscard())return;
   const value=await api('/api/projects/'+encodeURIComponent(id));
   project=value; current=null; draft=null; dirty=false;
+  window.FramePilotEvidence?.mount($('instructions'),value.id,'board');
   $('project-id').value=id; remember('framepilot:last-project',id);
   const url=new URL(location.href); url.searchParams.set('project',id); history.replaceState(null,'',url);
   $('source-state').textContent=`剧本 V${value.state.version} · ${value.state.status==='confirmed'?'已确认':'尚未确认，需先返回编剧工作台'}${value.state.mode==='direct'?' · 原稿直送尚未审核':''}`;
@@ -216,6 +219,7 @@ async function refreshRuns() {
     if(run.status==='running') {
       const button=node('button','标记中断（不取消外部请求）','secondary');button.type='button';button.onclick=()=>busy(async()=>{await api(base()+'/storyboard-runs/'+run.id+'/abandon',{});memory(pendingScope(),null);await refreshRuns();notice('已标记中断。旧请求即使返回也不会采用；如需重发，请先核对外部服务。');});box.append(button);
     }
+    window.FramePilotEvidence?.history(box,run.manifest.project_evidence);
     $('runs').append(box);
   }
   return runs;
@@ -233,7 +237,11 @@ $('generate-form').onsubmit=e=>{e.preventDefault();busy(async()=>{
   const pending=readMemory(pendingScope());
   if(pending) {
     payload=pending;
-  } else payload={...payload,idempotency_key:crypto.randomUUID().replaceAll('-','')};
+  } else {
+    payload={...payload,idempotency_key:crypto.randomUUID().replaceAll('-','')};
+    const refs=window.FramePilotEvidence?.selection(project.id);
+    if(refs?.length)payload.data_refs=refs;
+  }
   memory(pendingScope(),payload); notice('正在规划分镜，请勿重复提交。关闭页面不会取消已发出的模型请求。');
   let result;
   try{result=await api(base()+'/storyboard-runs',payload);}catch(e){if([400,404,409,422].includes(e.status))memory(pendingScope(),null);throw e;}

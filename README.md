@@ -2,7 +2,15 @@
 
 本地单用户学习项目：FastAPI + Pydantic + LangGraph + LangChain/DeepSeek + PostgreSQL。
 协作创作、自由编剧、十维概括、审核建议、人工确认和版本追溯已接通。
-已实现分镜、图片/视频持久化任务与本地后期成片；新增[火山方舟 Seedream / Seedance 接入](docs/volcengine-ark.md)，已通过模拟联调，真实模型效果待配置密钥后验证。RAG和多用户认证尚未实现。
+已实现分镜、图片/视频持久化任务与本地后期成片；新增[火山方舟 Seedream / Seedance 接入](docs/volcengine-ark.md)，已通过模拟联调，真实模型效果待配置密钥后验证。已接入项目资料问答与创作依据，多用户认证尚未实现。
+
+## DataAgent 与 VideoAgent 整合首版
+
+本机运行 `python -m scripts.start_data`，打开 [整合工作台](http://127.0.0.1:8011)。它使用独立的 PostgreSQL + pgvector 数据卷，不切换原有业务库。首次配置、模型角色和独立队列启动见[整合使用说明](docs/data-video-v1.md)。
+
+载入项目后点击「资料」，检索原文或向远程问答服务提问，将核对过的片段加入创作依据。编剧意见可先编辑，分镜仅发送勾选的资料，选用的原文随分镜运行记录保存。确认分镜后进入原有图片、视频、审核与剪辑流程。
+
+## 视频制作
 
 第二版新增[分镜工作台](docs/storyboard-workbench.md)：已确认剧本 → 通用文本 API 生成文字分镜 → 逐镜编辑 → 版本保存与人工确认。支持独立文字审核、型号与思考等级选择、专业规则提醒、生成追溯和重复请求保护。现有[静态帧制作、视频任务、播放与选用](docs/shot-media.md)，图片与视频需各自启动独立worker，使用方式见[火山接入说明](docs/volcengine-ark.md)。真实媒体效果未验证；[文字模型评测](docs/qa/storyboard-real-20261020-01a151/report.md)与[审核控制组](docs/qa/review-controls-20261022-01a151/report.md)单独记录。现有编剧模型配置保持原样。
 

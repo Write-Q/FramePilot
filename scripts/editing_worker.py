@@ -10,7 +10,7 @@ def main():
     parser = argparse.ArgumentParser(description='处理本地成片导出队列，不调用模型API')
     parser.add_argument('--once', action='store_true', help='最多处理一个任务后退出')
     args = parser.parse_args()
-    store = ProductionStore()
+    store = ProductionStore(None)
     try:
         service = EditingService(store)
         while True:

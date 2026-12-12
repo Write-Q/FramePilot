@@ -7,8 +7,8 @@ const assert = require('node:assert/strict');
     home.setDefaultTimeout(8000);
     await home.goto(process.env.FRAMEPILOT_UI_URL);
     const response = await home.request.post(process.env.FRAMEPILOT_UI_URL+'/api/projects',
-      {data:{mode:'direct', story:'小狐狸在北门等待开馆。'}});
-    const {id} = await response.json();
+      {data:{mode:'collaborative', story:'小禾把唯一的钥匙交给阿林。小禾随后用这把钥匙打开门。'}});
+    const {id,state,interrupt} = await response.json();
     assert.ok(id);
     await home.click('.studio-tools > summary');
     await home.locator('#project-id').fill(id);
@@ -39,6 +39,35 @@ const assert = require('node:assert/strict');
       await page.waitForSelector('article');
       assert.ok((await page.textContent('article')).includes(metric));
     }
+    await page.click('#qa summary');
+    await page.click('#ask');
+    await page.waitForSelector('blockquote');
+    assert.ok((await page.textContent('blockquote')).includes('北门每天九点开馆'));
+    await page.locator('article button').last().click();
+    await page.waitForSelector('#pins details');
+    await home.click('#evidence-panel summary');
+    await home.click('#evidence-panel button:last-child');
+    await home.waitForFunction(()=>document.getElementById('feedback').value.includes('北门每天九点开馆'));
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390));
+    assert.equal(await home.locator('.studio-stages a[href*="data.html"]').count(),1);
+    const confirmed=await home.request.post(process.env.FRAMEPILOT_UI_URL+'/api/projects/'+id+'/resume',
+      {data:{action:'confirm',version:state.version,interrupt_id:interrupt.id}});
+    assert.ok(confirmed.ok());
+    const created=await home.request.post(process.env.FRAMEPILOT_UI_URL+'/api/production/model-profiles',
+      {data:{name:'测试分镜',model:'story-test',adapter:'openai_chat',purpose:'text',base_url:'https://example.test/v1'}});
+    assert.ok(created.ok());
+    const board=await browser.newPage();
+    board.setDefaultTimeout(8000);
+    await board.goto(process.env.FRAMEPILOT_UI_URL+'/storyboard?project='+id);
+    await board.locator('.studio-tools > summary').first().click();
+    await board.locator('#evidence-panel summary').click();
+    await board.locator('#evidence-panel input').check();
+    await board.fill('#target-shots','1');
+    const [res]=await Promise.all([board.waitForResponse(r=>r.url().endsWith('/storyboard-runs') &&
+      r.request().method()==='POST'),board.click('#generate')]);
+    const run=await res.json();
+    assert.equal(run.status,'succeeded',JSON.stringify(run.detail));
+    assert.equal(run.manifest.project_evidence[0].quote,Array.from(body).slice(416).join(''));
+    await board.close();
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});

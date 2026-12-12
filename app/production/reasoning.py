@@ -24,6 +24,8 @@ def choose_effort(config, effort):
 
 def request_identity(request):
     data = request.model_dump(mode='json')
+    if data.get('data_refs') == []:
+        data.pop('data_refs')
     # 旧客户端/旧运行未含此默认字段，保留原幂等指纹，避免升级后复发旧调用。
     if data.get('reasoning_effort') == 'default':
         data.pop('reasoning_effort', None)

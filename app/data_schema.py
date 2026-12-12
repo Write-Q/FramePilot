@@ -33,4 +33,9 @@ def register_data(metadata):
             AND array_position(embedding, NULL) IS NULL
             AND 'Infinity'::real > ALL(embedding) AND '-Infinity'::real < ALL(embedding)
             AND 0 <> ANY(embedding)""", name='ck_data_vector'))
-    return dict(versions=versions, chunks=chunks, embeddings=embeddings)
+    pins = sa.Table('fp_data_pins', metadata,
+        sa.Column('version_id', sa.UUID, primary_key=True),
+        sa.Column('ordinal', sa.Integer, primary_key=True),
+        sa.Column('created_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
+        sa.ForeignKeyConstraint(['version_id', 'ordinal'], [chunks.c.version_id, chunks.c.ordinal]))
+    return dict(versions=versions, chunks=chunks, embeddings=embeddings, pins=pins)

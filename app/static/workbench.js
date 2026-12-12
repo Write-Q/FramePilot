@@ -96,6 +96,7 @@ async function render(value,{discardDraft=false}={}){
  $('feedback').placeholder=s.mode==='collaborative'?'可选：补充跨卡片的整体要求；逐条方案请在上方选择。':'说明新的要求、需要修改的内容，或要澄清的设定。';
  $('mode-help').textContent=s.mode==='collaborative'?'逐条选择不会立即改稿。统一提交后生成新版；仅解释设定请用“仅澄清并复审”。':'自由编剧会在约束内自动修订；仅澄清只重新审核，不改稿。';
  restoreEditorDraft(value);
+ window.FramePilotEvidence?.mount(dataLink,value.id,'writer',value.interrupt?$(choosing?'direction-feedback':'feedback'):null);
  $('decision-history').replaceChildren();
  for(const entry of s.decision_history||[]){const d=el('details');d.append(el('summary',`版本 ${entry.version} · ${{revise:'修改',clarify:'澄清',choose:'选择方向'}[entry.action]||'其他操作'}`),el('p',entry.feedback));for(const item of entry.decisions||[])d.append(el('p',Presentation.decision(item)));$('decision-history').append(d);}
  $('versions').replaceChildren();const versions=await api(`/api/projects/${value.id}/versions`);

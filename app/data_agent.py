@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import text
 from app.data_embedding import DataSettings, OllamaEmbedding
+from app.data_pins import pins
 from app.data_ranking import BM25Index, CANDIDATES, fuse
 from app.data_reranker import LocalReranker
 from app.data_qa import ProjectReader, respond, select_config
@@ -314,6 +315,41 @@ def make_router(model=None, searcher=None, *, settings=None, planner=None, reran
                 if any(row['version_id'] not in active for row in result['citations']):
                     raise HTTPException(409, '问答期间资料已更新，请重新提问')
         return result
+
+    def check_pins(conn):
+        if not conn.scalar(text("SELECT to_regclass('fp_data_pins') IS NOT NULL")):
+            raise HTTPException(503, '创作依据需要升级至 0017')
+
+    @router.get('/pins')
+    def list_pins(project_id: str, request: Request):
+        with request.app.state.stories.repo.engine.connect() as conn:
+            check(conn, project_id)
+            check_pins(conn)
+            return pins(conn, project_id)
+
+    @router.put('/pins/{vid}/{ordinal}')
+    @router.delete('/pins/{vid}/{ordinal}')
+    def update_pin(project_id: str, vid: UUID, ordinal: int, request: Request):
+        with request.app.state.stories.repo.engine.begin() as conn:
+            check(conn, project_id, lock=True)
+            check_pins(conn)
+            params = dict(project=project_id, vid=vid, ordinal=ordinal)
+            title = conn.scalar(text("""
+                SELECT v.title FROM fp_data_versions v JOIN fp_data_chunks c ON c.version_id=v.id
+                WHERE v.project_id=:project AND v.id=:vid AND c.ordinal=:ordinal
+            """), params)
+            if title is None:
+                raise HTTPException(404, '资料片段不存在')
+            if request.method == 'PUT':
+                if latest(conn, project_id, title).id != vid:
+                    raise HTTPException(409, '资料已更新，请重新检索')
+                conn.execute(text("""
+                    INSERT INTO fp_data_pins(version_id, ordinal) VALUES (:vid,:ordinal)
+                    ON CONFLICT DO NOTHING
+                """), params)
+            else:
+                conn.execute(text('DELETE FROM fp_data_pins WHERE version_id=:vid AND ordinal=:ordinal'), params)
+            return pins(conn, project_id)
 
     @router.get('/versions/{vid}/chunks/{ordinal}')
     def reference(project_id: str, vid: UUID, ordinal: int, request: Request):

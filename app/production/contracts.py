@@ -1,5 +1,6 @@
 """制作数据契约。配置能力是用户声明，不是供应商能力验证结果。"""
 from typing import Literal
+from uuid import UUID
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -198,7 +199,21 @@ class ConfirmStoryboard(Contract):
     expected_version: int = Field(ge=1, strict=True)
 
 
+class DataCitation(Contract):
+    version_id: UUID
+    ordinal: int = Field(ge=1, strict=True)
+
+
 class GenerateStoryboard(Contract):
+    data_refs: list[DataCitation] = Field(default_factory=list, max_length=5)
+
+    @field_validator('data_refs')
+    @classmethod
+    def distinct_refs(cls, refs):
+        if len({(r.version_id, r.ordinal) for r in refs}) != len(refs):
+            raise ValueError('重复资料引用')
+        return refs
+
     source_version: int = Field(ge=1, strict=True)
     profile: ProfileRef
     idempotency_key: str = Field(pattern=r'^[A-Za-z0-9_-]{16,64}$')

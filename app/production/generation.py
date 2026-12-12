@@ -5,6 +5,7 @@ import sqlalchemy as sa
 from pydantic import ValidationError
 
 from app.models import domain_tables as domain, production_tables as tables
+from app.data_pins import resolve
 from app.production.chat import ChatPlanner, PlannerError
 from app.production.contracts import CreateStoryboard, ModelConfig, StoryboardContent
 from app.production.planning import build_packet, digest, review_board
@@ -84,11 +85,24 @@ class StoryboardGenerator:
             if config.purpose != 'text' or config.adapter != 'openai_chat':
                 raise InvalidProduction('分镜生成请选择用途为text、适配器为openai_chat的模型配置')
             config = choose_effort(config, request.reasoning_effort)
-            packet = build_packet(source['body'], state.get('card', {}), state.get('constraints', ''), request)
+            citations = []
+            if request.data_refs:
+                if not conn.scalar(sa.text("SELECT to_regclass('fp_data_pins') IS NOT NULL")):
+                    raise ProductionConflict('创作依据需要升级到 0017')
+                try:
+                    citations = resolve(conn, project, request.data_refs)
+                except KeyError:
+                    raise ProductionConflict('资料已更新或未加入本项目，请重新选择') from None
+                except ValueError:
+                    raise InvalidProduction('所选原文合计不得超过 3000 字') from None
+            packet = build_packet(source['body'], state.get('card', {}), state.get('constraints', ''),
+                                  request, citations=citations)
             identity = uuid4().hex
             manifest = packet['manifest'] | execution_manifest(config) | {'request': request_identity(request),
                         'source_sha256': digest(source['body']), 'source_version_id': source['id'],
                         'context_sha256': digest({'card': state.get('card', {}), 'constraints': state.get('constraints', '')})}
+            if citations:
+                manifest["project_evidence"] = citations
             conn.execute(table.insert().values(id=identity, project_id=project,
                 idempotency_key=request.idempotency_key, request_sha256=fingerprint,
                 source_version_id=source['id'], profile_id=request.profile.profile_id,
