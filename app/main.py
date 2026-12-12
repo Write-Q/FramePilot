@@ -9,6 +9,7 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.data_agent import make_router
 from app.presentation import export_story
 from app.domain import CreateProject, ResumeProject
 from app.provider import DeepSeekProvider
@@ -37,6 +38,7 @@ def create_app(*, database_url=None, provider=None, storyboard_provider=None, re
     app = FastAPI(title='FramePilot · 故事创作', version='0.2.0', docs_url=None,
                   description='本地单用户学习版：故事理解、审核、最多三轮修订与人工确认。', lifespan=lifespan)
     static = Path(__file__).parent / 'static'
+    app.include_router(make_router())
     app.mount('/static', StaticFiles(directory=static), name='static')
 
     # 将业务异常映射为 HTTP 状态码；模型流程失败由服务层保存为项目状态。
