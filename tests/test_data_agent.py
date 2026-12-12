@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.data_agent import chunks
+from app.data_embedding import DataSettings
 from app.main import create_app
 
 
@@ -11,7 +12,7 @@ def test_offsets():
 
 
 def test_data_retrieval(database_url):
-    with TestClient(create_app(database_url=database_url)) as client:
+    with TestClient(create_app(database_url=database_url, data_settings=DataSettings(model='hash'))) as client:
         with client.app.state.stories.repo.engine.begin() as conn:
             if not conn.scalar(text("SELECT EXISTS (SELECT FROM pg_extension WHERE extname='vector')")):
                 import pytest
@@ -52,7 +53,7 @@ def test_data_browser(database_url):
     node = shutil.which('node')
     if not node or subprocess.run([node, '-e', "require.resolve('playwright')"], capture_output=True).returncode:
         pytest.skip('需要 Node 和 Playwright')
-    app = create_app(database_url=database_url, provider=FakeModel())
+    app = create_app(database_url=database_url, provider=FakeModel(), data_settings=DataSettings(model='hash'))
     listener = socket.socket()
     listener.bind(('127.0.0.1', 0))
     url = f'http://127.0.0.1:{listener.getsockname()[1]}'
@@ -88,7 +89,7 @@ def test_reindex_preserves_citations(database_url):
     app = FastAPI()
     app.state.stories = SimpleNamespace(repo=SimpleNamespace(engine=engine))
     model = CharacterEmbedding()
-    app.include_router(make_router(model))
+    app.include_router(make_router(model, settings=DataSettings(model='hash')))
     a = '/api/projects/a/data'
     try:
         with TestClient(app) as client:

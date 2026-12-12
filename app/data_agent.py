@@ -4,8 +4,9 @@ from math import isfinite
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy import text
+from app.data_embedding import DataSettings, OllamaEmbedding
 
 SIZE, OVERLAP = 480, 64
 
@@ -124,17 +125,34 @@ class PgVectorSearch:
         return [dict(row) for row in rows if row.score > 0]
 
 
-def make_router(model=None, searcher=None, *, size=SIZE, overlap=OVERLAP):
-    model = model or CharacterEmbedding()
+def make_router(model=None, searcher=None, *, settings=None):
+    try:
+        cfg = settings or DataSettings.load()
+    except ValidationError:
+        # A DataAgent configuration error must not prevent the video service starting.
+        cfg = None
+    if cfg:
+        size, overlap = cfg.chunk_size, cfg.overlap
+        model = model or (CharacterEmbedding() if cfg.model == 'hash' else OllamaEmbedding(cfg))
     searcher = searcher or PgVectorSearch()
     router = APIRouter(prefix='/api/projects/{project_id}/data', tags=['DataAgent'])
 
     def check(conn, project_id, lock=False):
+        if cfg is None:
+            raise HTTPException(503, '请检查 FRAMEPILOT_DATA 配置，分块大小减重叠需至少 32 字')
         sql = 'SELECT id FROM fp_projects WHERE id=:project'
         if not conn.scalar(text(sql + (' FOR UPDATE' if lock else '')), dict(project=project_id)):
             raise HTTPException(404, '项目不存在')
         if not conn.scalar(text("SELECT to_regclass('fp_data_embeddings') IS NOT NULL")):
             raise HTTPException(503, '资料表尚未升级至 0016，请参阅 docs/postgresql.md')
+
+    @router.get('/settings')
+    def settings_info(project_id: str, request: Request):
+        with request.app.state.stories.repo.engine.connect() as conn:
+            check(conn, project_id)
+            enabled = conn.scalar(text("SELECT EXISTS (SELECT FROM pg_extension WHERE extname='vector')"))
+            return dict(model=cfg.model, dimensions=model.dimensions, chunk_size=size,
+                        overlap=overlap, pgvector=enabled)
 
     @router.get('/sources')
     def sources(project_id: str, request: Request):

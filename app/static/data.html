@@ -39,8 +39,9 @@ dialog::backdrop{background:#102b2588}dialog button{position:sticky;top:0;float:
 <section>
 <form id="finder">
 <h2>查找原文</h2>
-<p><small>本地字符匹配 · pgvector 余弦排序。请使用资料中的关键词，并核对原文。</small></p>
+<p><small id="settings">读取检索配置中…</small></p>
 <input aria-label="检索词" id="query" required maxlength="500" placeholder="例如，北门开放时间">
+<label>最多返回片段数<input id="limit" type="number" min="1" max="20" required value="5"></label>
 <button>检索资料</button>
 </form>
 <div id="hits"></div>
@@ -75,8 +76,28 @@ async function run(task){
   finally { document.querySelectorAll('button').forEach(b=>b.disabled=false); }
 }
 async function list(){
+  get('settings').textContent='';
+  const cfg=await api('/settings');
+  const label=cfg.model==='hash'?'本地字符匹配':cfg.model+' · 本地语义检索';
+  get('settings').textContent=label+' · '+cfg.dimensions+' 维 · 每块 '+cfg.chunk_size+' 字，重叠 '+cfg.overlap+' 字'
+    +(cfg.pgvector?'。请核对原文。':'。当前库未启用 pgvector，无法检索。');
   const records=await api('/sources');
-  get('sources').replaceChildren(...records.map(r=>element('li',r.title+' · v'+r.version)));
+  get('sources').replaceChildren(...records.map(r=>{
+    const row=element('li',r.title+' · v'+r.version);
+    const changed=r.chunk_size!==cfg.chunk_size || r.overlap!==cfg.overlap;
+    if(!r.indexed || changed){
+      row.append(element('p',changed?'分块设置已变，将生成新版本。':'当前模型尚未索引此资料。'));
+      const rebuild=element('button',changed?'重新分块并索引':'重建索引');
+      rebuild.onclick=()=>run(async()=>{
+        const result=await api('/versions/'+r.id+'/reindex',{});
+        get('hits').replaceChildren();
+        await list();
+        return '已完成索引 · v'+result.version;
+      });
+      row.append(rebuild);
+    }
+    return row;
+  }));
   if(!records.length) get('sources').textContent='暂无资料';
 }
 get('file').onchange=()=>run(async()=>{
@@ -117,7 +138,7 @@ get('finder').onsubmit=e=>{
   e.preventDefault();
   run(async()=>{
     get('hits').replaceChildren();
-    const hits=await api('/search',{query:get('query').value});
+    const hits=await api('/search',{query:get('query').value,limit:Number(get('limit').value)});
     get('hits').replaceChildren(...hits.map(result));
     return hits.length?'返回 '+hits.length+' 个片段':'未找到匹配片段';
   });

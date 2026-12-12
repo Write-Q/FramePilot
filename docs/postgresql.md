@@ -49,22 +49,34 @@ Start-Process -FilePath "$env:WINDIR\explorer.exe" -ArgumentList '"C:\Users\blan
 
 ## DataAgent 独立试用
 
-在新的 PowerShell 窗口中运行下列命令。使用未占用的端口、全新的 Compose 项目名和独立数据卷。原工作台仍指向原数据库，两个库不会自动共享项目。先确认项目名未被使用，保留当前窗口中的密码以便后续连接。
+先启动 Docker Desktop 和 Ollama。在项目根目录运行下列命令，已下载并核对模型时跳过第一行。
 
 ```powershell
-$env:FRAMEPILOT_POSTGRES_IMAGE='pgvector/pgvector:pg17'
-$env:POSTGRES_PORT='55469'
-$env:POSTGRES_PASSWORD=[guid]::NewGuid().ToString('N')
-docker compose -p framepilot-data-demo up -d --wait db
-$env:DATABASE_URL="postgresql://framepilot:$($env:POSTGRES_PASSWORD)@127.0.0.1:55469/framepilot"
-.\.venv\Scripts\python.exe -m scripts.init_db
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8011
+ollama pull qwen3-embedding:0.6b
+.\.venv\Scripts\python.exe -m scripts.start_data
 ```
 
-打开 http://127.0.0.1:8011 ，展开「创作输入与项目切换」，用原稿直接制作创建试用项目。点击项目编号下的「项目资料」，粘贴或选择 UTF-8 TXT、Markdown，保存后输入原文关键词，点击「查看原文」。同名更新只检索最新版，旧引用仍可按项目、版本 UUID 和片段序号回查。停止服务后可用同一窗口执行 `docker compose -p framepilot-data-demo stop db`。重复启动已有试用库时需复用初始密码。
+独立启动器使用 Compose 项目 framepilot-data-local、独立数据卷和随机回环端口，运行数据库迁移后启动 [试用工作台](http://127.0.0.1:8011)。首次运行在已忽略的 `.runtime/data-local.password` 生成独立库密码，请和数据卷一起妥善保留。启动器只在当前进程设置连接地址，原工作台仍使用原库，项目不会自动共享。使用 Ctrl+C 停止前台应用，`docker compose -p framepilot-data-local stop db` 停止独立库。
+
+展开「创作输入与项目切换」，用原稿直接制作创建试用项目。点击项目编号下的「项目资料」，粘贴或选择 UTF-8 TXT、Markdown，保存后输入问题，点击「查看原文」。同名更新只检索最新版，旧引用仍可按项目、版本 UUID 和片段序号回查。
 
 迁移 0015 在服务器提供 vector 时尝试创建扩展，需要相应权限。普通 PG 仍可存入资料，检索返回 503。若后续安装扩展包，请让库管理员在目标库执行 `CREATE EXTENSION IF NOT EXISTS vector;`，已运行的迁移不会重跑。变更已有业务库前先备份并验证恢复，不要直接替换运行中的数据库容器。
 
-API 前缀为 `/api/projects/{project_id}/data`。GET /sources 查看最新版本，POST /sources 接收 title 和 body，POST /search 接收 query 和可选 limit，GET /versions/{version_id}/chunks/{ordinal} 返回原文与从零计数、左闭右开的字符区间。文本上限 5 万字符，按 480 字分块、重叠 64 字，跳过纯空白块。版本与分块同事务提交。向量以 real[] 保存，按模型标识过滤后转为 vector 做精确余弦计算，适合小规模验证。
+API 前缀为 `/api/projects/{project_id}/data`。GET /sources 查看最新版本，POST /sources 接收 title 和 body，POST /search 接收 query 和可选 limit，GET /versions/{version_id}/chunks/{ordinal} 返回原文与从零计数、左闭右开的字符区间。文本上限 5 万字符，默认按 480 字分块、重叠 64 字，跳过纯空白块。版本与分块同事务提交。向量以 real[] 保存，按模型标识过滤后转为 vector 做精确余弦计算，适合小规模验证。
 
-默认用本地单字与双字哈希，可能因碰撞误匹配，分数不表示事实可信度。替换 make_router 的模型需提供唯一 name（含版本）、dimensions 和 encode，变更后重新导入资料。仅支持本机单用户，项目编号不具备身份认证能力。未接入 PDF、问答、资料删除和视频生成。
+### 模型与参数
+
+默认通过本机 Ollama 的 [批量接口](https://docs.ollama.com/api/embed) 调用 [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B)。只对问题附加检索指令，正文按原文编码，禁止截断。服务不可用、摘要不符、向量异常时中止操作，无自动降级。模型只连接 127.0.0.1:11434，不走系统代理。相似度分数不表示事实可信度。
+
+| 调整项 | 操作 | 已有资料 |
+| --- | --- | --- |
+| 最多返回片段数 | 页面填写 1～20，默认 5 | 下次查询生效 |
+| 批量与超时 | .env 中 FRAMEPILOT_DATA_BATCH_SIZE 默认 8，FRAMEPILOT_DATA_TIMEOUT 默认每次读取 120 秒 | 重启应用即可 |
+| 分块 | FRAMEPILOT_DATA_CHUNK_SIZE 默认 480，FRAMEPILOT_DATA_OVERLAP 默认 64，步长至少 32 | 重启后逐份点「重新分块并索引」，生成新版本，保留旧引用 |
+| 模型版本 | 在 .env 设置 FRAMEPILOT_DATA_MODEL、FRAMEPILOT_DATA_DIGEST 和 FRAMEPILOT_DATA_DIMENSIONS，见 .env.example | 重启后逐份点「重建索引」，分块相同时复用版本和引用 |
+
+0.6B 是模型规模。切换 Qwen3 的 4b 或 8b 标签需要先下载模型，用 `(Invoke-RestMethod http://127.0.0.1:11434/api/tags).models | Select-Object name,digest` 查看摘要，确认实际输出维度。维度配置用于校验输出，不会裁剪向量。只实测了 0.6b。需要复现离线基线时显式使用 FRAMEPILOT_DATA_MODEL=hash。
+
+0016 从旧分块迁出向量，按版本、片段序号、模型标识保存。GET /settings 检查配置，GET /sources 的 indexed 表示当前模型索引是否齐全。POST /versions/{version_id}/reindex 只对本项目最新版生效。重建期间不持有项目行锁，提交前重新检查版本，失败不影响旧索引。存在未完成索引的资料时检索返回 409，避免静默漏检。降级到 0015 遇到额外模型索引时会拒绝执行。
+
+仅支持本机单用户，项目编号不具备身份认证能力。未接入 PDF、问答、资料删除和视频联动。
