@@ -23,17 +23,30 @@ class CharacterEmbedding:
                 vector[int.from_bytes(digest, 'big') % self.dimensions] += n
         return vector
 
+    encode_query = encode
 
-def encode(model, value):
-    vector = model.encode(value)
-    if len(vector) != model.dimensions or not all(map(isfinite, vector)) or not any(vector):
-        raise HTTPException(502, '向量无效，未写入资料')
-    return vector
+    def encode_documents(self, values):
+        return [self.encode(v) for v in values]
 
 
-def chunks(body):
-    for start in range(0, len(body), SIZE - OVERLAP):
-        end = min(start + SIZE, len(body))
+def encode(model, values, *, query=False):
+    if query:
+        vectors = [model.encode_query(values[0])]
+    else:
+        vectors = model.encode_documents(values)
+    if not isinstance(vectors, list) or len(vectors) != len(values):
+        raise HTTPException(502, '模型返回的向量数量不符')
+    for vector in vectors:
+        if (not isinstance(vector, list) or len(vector) != model.dimensions
+                or not all(type(x) in (float, int) and abs(x) <= 3.4e38 and isfinite(x) for x in vector)
+                or not any(abs(x) >= 1e-38 for x in vector)):
+            raise HTTPException(502, '模型返回的向量无效')
+    return vectors
+
+
+def chunks(body, size=SIZE, overlap=OVERLAP):
+    for start in range(0, len(body), size - overlap):
+        end = min(start + size, len(body))
         if body[start:end].strip():
             yield start, end
         if end == len(body):
@@ -60,33 +73,58 @@ class Query(Input):
 
 
 LATEST = """
-    SELECT DISTINCT ON (title) id, title, version, model
+    SELECT DISTINCT ON (title) id, title, version, model, chunk_size, overlap
     FROM fp_data_versions WHERE project_id=:project
     ORDER BY title, version DESC
 """
 REFERENCE = """
-    SELECT v.id AS version_id, v.title, v.version, v.model,
+    SELECT v.id AS version_id, v.title, v.version,
            c.ordinal, c.begin_at, c.end_at,
            substring(v.body FROM c.begin_at+1 FOR c.end_at-c.begin_at) AS quote
 """
 
 
+def sources_for(conn, project, model):
+    return conn.execute(text(f"""
+        WITH active AS ({LATEST})
+        SELECT a.*, NOT EXISTS (
+            SELECT FROM fp_data_chunks c
+            WHERE c.version_id=a.id AND NOT EXISTS (
+                SELECT FROM fp_data_embeddings e
+                WHERE e.version_id=c.version_id AND e.ordinal=c.ordinal
+                AND e.model=:model AND e.dimensions=:dim
+            )
+        ) AS indexed
+        FROM active a ORDER BY a.title
+    """), dict(project=project, model=model.name, dim=model.dimensions)).mappings().all()
+
+
+def save_vectors(conn, vid, model, vectors):
+    conn.execute(text("""
+        INSERT INTO fp_data_embeddings(version_id, ordinal, model, dimensions, embedding)
+        VALUES (:vid, :ordinal, :model, :dim, :vec)
+        ON CONFLICT (version_id, ordinal, model) DO UPDATE
+        SET embedding=EXCLUDED.embedding, dimensions=EXCLUDED.dimensions
+    """), [dict(vid=vid, ordinal=i, model=model.name, dim=model.dimensions, vec=vec)
+           for i, vec in enumerate(vectors, 1)])
+
+
 class PgVectorSearch:
-    def search(self, conn, project, model, query):
-        # Exact scan over active project versions, before LIMIT. No ANN recall loss.
+    def search(self, conn, project, model, vector, limit):
         rows = conn.execute(text(f"""
             WITH active AS ({LATEST})
-            {REFERENCE}, 1 - (c.embedding::vector <=> CAST(:q AS vector)) AS score
+            {REFERENCE}, e.model, 1 - (e.embedding::vector <=> CAST(:q AS vector)) AS score
             FROM active a JOIN fp_data_versions v ON v.id=a.id
             JOIN fp_data_chunks c ON c.version_id=v.id
-            WHERE a.model=:model
+            JOIN fp_data_embeddings e ON e.version_id=c.version_id AND e.ordinal=c.ordinal
+            WHERE e.model=:model AND e.dimensions=:dim
             ORDER BY score DESC, v.title, c.ordinal LIMIT :k
-        """), dict(project=project, model=model.name, q=encode(model, query.query),
-                   k=query.limit)).mappings()
+        """), dict(project=project, model=model.name, dim=model.dimensions,
+                   q=vector, k=limit)).mappings()
         return [dict(row) for row in rows if row.score > 0]
 
 
-def make_router(model=None, searcher=None):
+def make_router(model=None, searcher=None, *, size=SIZE, overlap=OVERLAP):
     model = model or CharacterEmbedding()
     searcher = searcher or PgVectorSearch()
     router = APIRouter(prefix='/api/projects/{project_id}/data', tags=['DataAgent'])
@@ -95,56 +133,90 @@ def make_router(model=None, searcher=None):
         sql = 'SELECT id FROM fp_projects WHERE id=:project'
         if not conn.scalar(text(sql + (' FOR UPDATE' if lock else '')), dict(project=project_id)):
             raise HTTPException(404, '项目不存在')
+        if not conn.scalar(text("SELECT to_regclass('fp_data_embeddings') IS NOT NULL")):
+            raise HTTPException(503, '资料表尚未升级至 0016，请参阅 docs/postgresql.md')
 
     @router.get('/sources')
     def sources(project_id: str, request: Request):
         with request.app.state.stories.repo.engine.connect() as conn:
             check(conn, project_id)
-            return [dict(r) for r in conn.execute(text(LATEST), dict(project=project_id)).mappings()]
+            return [dict(r) for r in sources_for(conn, project_id, model)]
+
+    def latest(conn, project, title):
+        return conn.execute(text("""
+            SELECT id, version, body, chunk_size, overlap FROM fp_data_versions
+            WHERE project_id=:project AND title=:title ORDER BY version DESC LIMIT 1
+        """), dict(project=project, title=title)).first()
+
+    def index(engine, project, title, body, expected=None):
+        offsets = list(chunks(body, size, overlap))
+        # Model inference must never hold a connection or a project lock.
+        vectors = encode(model, [body[s:e] for s, e in offsets])
+        with engine.begin() as conn:
+            check(conn, project, lock=True)
+            previous = latest(conn, project, title)
+            if expected is not None and (not previous or previous.id != expected):
+                raise HTTPException(409, '资料已有新版，请刷新后重试')
+            created = not previous or tuple(previous[2:]) != (body, size, overlap)
+            if created:
+                vid = uuid4()
+                version = previous.version + 1 if previous else 1
+                conn.execute(text("""
+                    INSERT INTO fp_data_versions(id, project_id, title, version, body, model, chunk_size, overlap)
+                    VALUES (:id, :project, :title, :version, :body, :model, :size, :overlap)
+                """), dict(id=vid, project=project, title=title, version=version,
+                           body=body, model=model.name, size=size, overlap=overlap))
+                conn.execute(text("""
+                    INSERT INTO fp_data_chunks(version_id, ordinal, begin_at, end_at)
+                    VALUES (:vid, :ordinal, :start, :end)
+                """), [dict(vid=vid, ordinal=i, start=s, end=e)
+                       for i, (s, e) in enumerate(offsets, 1)])
+            else:
+                vid, version = previous.id, previous.version
+            save_vectors(conn, vid, model, vectors)
+            return dict(version_id=vid, version=version, created=created)
 
     @router.post('/sources')
     def ingest(project_id: str, source: Source, request: Request):
         engine = request.app.state.stories.repo.engine
         with engine.connect() as conn:
             check(conn, project_id)
-        title = source.title.strip()
-        parts = [dict(ordinal=i, start=s, end=e, vec=encode(model, source.body[s:e]))
-                 for i, (s, e) in enumerate(chunks(source.body), 1)]
-        with engine.begin() as conn:
-            check(conn, project_id, lock=True)
-            previous = conn.execute(text("""
-                SELECT id, version, model, body, chunk_size, overlap FROM fp_data_versions
-                WHERE project_id=:project AND title=:title ORDER BY version DESC LIMIT 1
-            """), dict(project=project_id, title=title)).first()
-            if previous and tuple(previous[2:]) == (model.name, source.body, SIZE, OVERLAP):
-                return dict(version_id=previous.id, version=previous.version, created=False)
-            vid = uuid4()
-            version = previous.version + 1 if previous else 1
-            conn.execute(text("""
-                INSERT INTO fp_data_versions(id, project_id, title, version, body, model, chunk_size, overlap)
-                VALUES (:id, :project, :title, :version, :body, :model, :size, :overlap)
-            """), dict(id=vid, project=project_id, title=title, version=version,
-                       body=source.body, model=model.name, size=SIZE, overlap=OVERLAP))
-            conn.execute(text("""
-                INSERT INTO fp_data_chunks(version_id, ordinal, begin_at, end_at, embedding)
-                VALUES (:vid, :ordinal, :start, :end, :vec)
-            """), [dict(p, vid=vid) for p in parts])
-            return dict(version_id=vid, version=version, created=True)
+        return index(engine, project_id, source.title.strip(), source.body)
+
+    @router.post('/versions/{vid}/reindex')
+    def reindex(project_id: str, vid: UUID, request: Request):
+        engine = request.app.state.stories.repo.engine
+        with engine.connect() as conn:
+            check(conn, project_id)
+            source = conn.execute(text("""
+                SELECT title, body FROM fp_data_versions WHERE project_id=:project AND id=:vid
+            """), dict(project=project_id, vid=vid)).first()
+            if not source:
+                raise HTTPException(404, '资料不存在')
+            if latest(conn, project_id, source.title).id != vid:
+                raise HTTPException(409, '只允许重建最新版')
+        return index(engine, project_id, source.title, source.body, expected=vid)
 
     @router.post('/search')
     def search(project_id: str, query: Query, request: Request):
-        with request.app.state.stories.repo.engine.connect() as conn:
+        engine = request.app.state.stories.repo.engine
+        with engine.connect() as conn:
             check(conn, project_id)
             if not conn.scalar(text("SELECT EXISTS (SELECT FROM pg_extension WHERE extname='vector')")):
                 raise HTTPException(503, '当前库未启用 pgvector，请参阅 docs/postgresql.md')
-            return searcher.search(conn, project_id, model, query)
+        vector = encode(model, [query.query], query=True)[0]
+        with engine.connect().execution_options(isolation_level='REPEATABLE READ') as conn:
+            check(conn, project_id)
+            if any(not r.indexed for r in sources_for(conn, project_id, model)):
+                raise HTTPException(409, '存在未使用当前模型索引的资料，请重建后再检索')
+            return searcher.search(conn, project_id, model, vector, query.limit)
 
     @router.get('/versions/{vid}/chunks/{ordinal}')
     def reference(project_id: str, vid: UUID, ordinal: int, request: Request):
         with request.app.state.stories.repo.engine.connect() as conn:
             check(conn, project_id)
             row = conn.execute(text(REFERENCE + """
-                , v.body FROM fp_data_versions v JOIN fp_data_chunks c ON c.version_id=v.id
+                , v.body, v.model FROM fp_data_versions v JOIN fp_data_chunks c ON c.version_id=v.id
                 WHERE v.project_id=:project AND v.id=:vid AND c.ordinal=:ordinal
             """), dict(project=project_id, vid=vid, ordinal=ordinal)).mappings().first()
             if not row:

@@ -72,3 +72,83 @@ def test_data_browser(database_url):
     finally:
         server.should_exit = True
         web.join(10)
+
+
+def test_reindex_preserves_citations(database_url):
+    from fastapi import FastAPI
+    from types import SimpleNamespace
+    from sqlalchemy import create_engine
+    from app.data_agent import CharacterEmbedding, make_router
+
+    engine = create_engine(database_url)
+    with engine.begin() as conn:
+        conn.execute(text("""INSERT INTO fp_projects(id,snapshot,max_calls,created_at)
+                             VALUES ('a','{}',1,now()),('b','{}',1,now())"""))
+        vector = conn.scalar(text("SELECT EXISTS (SELECT FROM pg_extension WHERE extname='vector')"))
+    app = FastAPI()
+    app.state.stories = SimpleNamespace(repo=SimpleNamespace(engine=engine))
+    model = CharacterEmbedding()
+    app.include_router(make_router(model))
+    a = '/api/projects/a/data'
+    try:
+        with TestClient(app) as client:
+            doc = dict(title='开馆', body='周一闭馆')
+            vid = client.post(a+'/sources', json=doc).json()['version_id']
+            path = '/versions/'+vid
+            model.name = 'second-model'
+            assert not client.get(a+'/sources').json()[0]['indexed']
+            if vector:
+                assert client.post(a+'/search', json=dict(query='周一')).status_code == 409
+            assert client.post('/api/projects/b/data'+path+'/reindex').status_code == 404
+            assert client.post(a+path+'/reindex').json()['version_id'] == vid
+            assert client.get(a+'/sources').json()[0]['indexed']
+            with engine.connect() as conn:
+                assert conn.scalar(text('SELECT count(*) FROM fp_data_embeddings')) == 2
+            if vector:
+                assert client.post(a+'/search', json=dict(query='周一')).json()[0]['model'] == model.name
+            assert client.post(a+'/sources', json=dict(doc, body='周二闭馆')).json()['version'] == 2
+            assert client.post(a+path+'/reindex').status_code == 409
+            assert client.get(a+path+'/chunks/1').json()['body'] == doc['body']
+            model.encode_documents = lambda values: [[0.0] * 1024]
+            assert client.post(a+'/sources', json=doc).status_code == 502
+            assert client.get(a+'/sources').json()[0]['version'] == 2
+    finally:
+        engine.dispose()
+
+
+def test_migrate_legacy_index(database_url):
+    from alembic import command
+    from alembic.config import Config
+    from app.database import ROOT
+    from sqlalchemy import create_engine
+    from sqlalchemy.exc import IntegrityError
+    import pytest
+
+    cfg = Config(str(ROOT / 'alembic.ini'))
+    cfg.attributes['database_url'] = database_url
+    command.downgrade(cfg, '0015_data_sources')
+    engine = create_engine(database_url)
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("""
+                INSERT INTO fp_data_versions VALUES
+                (gen_random_uuid(), 'a','T',1,'正文','legacy',480,64)
+            """))
+            conn.execute(text("""
+                INSERT INTO fp_data_chunks SELECT id,1,0,2,array_fill(1::real, ARRAY[1024])
+                FROM fp_data_versions
+            """))
+        command.upgrade(cfg, 'head')
+        with engine.connect() as conn:
+            assert conn.execute(text("""
+                SELECT model,dimensions,embedding[1024] FROM fp_data_embeddings
+            """)).one() == ('legacy', 1024, 1)
+        for value in ('ARRAY[1.0]', 'array_fill(0::real, ARRAY[1024])',
+                      "array_fill('NaN'::real, ARRAY[1024])"):
+            with pytest.raises(IntegrityError), engine.begin() as conn:
+                conn.execute(text('UPDATE fp_data_embeddings SET embedding='+value))
+        command.downgrade(cfg, '0015_data_sources')
+        with engine.connect() as conn:
+            assert conn.scalar(text('SELECT embedding[1024] FROM fp_data_chunks')) == 1
+    finally:
+        engine.dispose()

@@ -61,3 +61,5 @@ from app.production.local_clip_schema import register_local_clips as _register_l
 production_tables.update(_register_local_clips(Base.metadata))
 from app.assistant_schema import register_assistant as _register_assistant
 assistant_tables = _register_assistant(Base.metadata)
+from app.data_schema import register_data as _register_data
+data_tables = _register_data(Base.metadata)
