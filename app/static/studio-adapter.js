@@ -66,7 +66,7 @@
     if(identifier){identifier.classList.add('writer-project-id');side.append(identifier);}
     const sideHead=el('div','writer-side-head');
     if(FW)sideHead.append(icon('cite'));
-    sideHead.append(el('span','fw-eyebrow','EVIDENCE'),el('h2','核对依据'));
+    sideHead.append(el('span','fw-eyebrow','EVIDENCE'),el('h2','','核对依据'));
     side.prepend(sideHead);
     const sideFoot=el('p','writer-side-foot','引用只展示服务端核验的原文；固定后由你确认是否带入意见。');
     side.append(sideFoot);
