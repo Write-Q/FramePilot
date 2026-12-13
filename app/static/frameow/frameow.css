@@ -297,12 +297,28 @@ body.fw-has-chrome .fw-topbar{background:color-mix(in srgb,var(--fw-paper) 94%,t
 .studio-message-avatar--brand img{width:118%;height:118%;object-fit:contain;background:var(--fw-paper)}
 
 /* ---------- 6. 共享动画与工具类 ---------- */
+/* 跨文档导航：页面之间淡入淡出 + 轻微上移，避免整页刷新式硬切（Chromium/Edge 支持，其它浏览器自动忽略）。 */
+@view-transition { navigation: auto; }
+::view-transition-old(root){animation:fw-page-leave 180ms cubic-bezier(.4,0,.6,1) both}
+::view-transition-new(root){animation:fw-page-enter 280ms cubic-bezier(.2,.7,.3,1) both}
+@keyframes fw-page-leave{to{opacity:0;transform:translateY(-4px)}}
+@keyframes fw-page-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes fw-fade-in{from{opacity:0}to{opacity:1}}
 @keyframes fw-rise-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* 换主题时短暂给颜色过渡，避免整套配色瞬间跳变。 */
+html.fw-theme-anim *,html.fw-theme-anim *::before,html.fw-theme-anim *::after{transition:background-color 240ms ease,color 240ms ease,border-color 240ms ease,fill 240ms ease,stroke 240ms ease,box-shadow 240ms ease!important}
+/* 同一页面内的视图切换（分镜标签、审阅/素材面板）做轻量入场，不阻塞操作。 */
+.studio-stage-storyboard #board>.shot-workspace:not([hidden]),
+.studio-stage-storyboard #board>.review:not([hidden]),
+.studio-stage-storyboard #model-review-panel:not([hidden]),
+.studio-stage-storyboard #media-panel:not([hidden]),
+.studio-stage-storyboard #video-runtime-panel:not([hidden]){animation:fw-view-in 260ms cubic-bezier(.2,.7,.3,1) both}
+@keyframes fw-view-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .fw-enter{animation:fw-rise-in 320ms cubic-bezier(.2,.7,.3,1) both}
 .fw-fade{animation:fw-fade-in 240ms ease-out both}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+  ::view-transition-old(root),::view-transition-new(root),::view-transition-group(root){animation:none!important}
 }
 
 /* ---------- 7. 外壳布局（studio-ui.css 只保留结构） ---------- */

@@ -177,6 +177,16 @@ node --test --experimental-test-isolation=none tests\editing-ux.test.cjs
 - 七个 HTML 的 CSS/JS 引用统一带 `?v=20261213b` 版本号；
 - 重启服务后实测首页 `no-store`、静态资源 `no-cache`、HTML 引用全部带版本号；浏览器回归子集 7 passed。
 
+### 4.9 用户反馈：页面切换动效
+
+用户反馈阶段页面切换不够丝滑。此前只有组件级动效，页面间仍是整页硬刷新。本轮补充：
+
+- 跨文档 View Transition（旧页淡出 180ms、新页淡入上移 280ms），通过 `pageswap`/`pagereveal` 事件验证实际生效；不支持该 API 的浏览器自动忽略。
+- `boot.js` 在 CSS 前写入主题底色，减少跨页白闪。
+- 主题切换 240ms 颜色过渡；分镜内部视图切换 260ms 入场。
+- 全部动效在 `prefers-reduced-motion` 下关闭。
+- 回归：浏览器子集 7 passed，资料库同窗口用例 1 passed。仍为多页应用，目标页数据按页加载；骨架屏/同文档局部切换可留作后续优化。
+
 其余页面与修复前截图不受影响。
 
 ## 5　风险与已知问题

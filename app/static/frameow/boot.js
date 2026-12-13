@@ -6,6 +6,7 @@
 (function () {
   if (window.FrameowBoot) return;
   var THEMES = { sky: 'light', dusk: 'light', bamboo: 'light', sunset: 'light', night: 'dark', gold: 'dark' };
+  var THEME_BG = { sky: '#edf3fe', dusk: '#f4eefe', bamboo: '#e5f5ef', sunset: '#fff0e8', night: '#10172a', gold: '#19191d' };
   var KEY = 'framepilot:frameow:theme';
   var SEEN = 'framepilot:frameow:seen';
   var SESSION = 'framepilot:frameow:splash';
@@ -59,6 +60,13 @@
   }
 
   var bootTheme = applyTheme(currentTheme());
+  // 首绘前的底色：避免跨页导航时出现白屏闪烁（CSS 尚未加载时也有主题底色）。
+  try {
+    var early = document.createElement('style');
+    early.id = 'fw-early-bg';
+    early.textContent = 'html{background:' + (THEME_BG[bootTheme] || '#edf3fe') + '}';
+    document.documentElement.appendChild(early);
+  } catch (error) {}
   var state = { theme: bootTheme, scheme: THEMES[bootTheme] || 'light', done: false, fallback: false, mode: null };
   var overlay = null, video = null, timers = [], onDone = [];
 

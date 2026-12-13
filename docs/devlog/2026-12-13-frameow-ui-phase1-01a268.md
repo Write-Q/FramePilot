@@ -74,3 +74,14 @@
 用户反馈「为什么要在新窗口创建界面」。原因是旧资料库页原为独立页面，历史入口用 `target="_blank"` 打开；本次已接入共享外壳与同一项目上下文，继续新开窗口会割裂阶段导航。已把顶栏「资料库」、剧本页「项目资料」和右栏「检索资料与提问」改为当前窗口跳转，页面地址与深链接 `/static/data.html?project=…` 保持不变。`tests/data-workbench.cjs` 相应改为同窗口断言并复跑：pgvector 临时库下 **1 passed**；`studio-ui` 14/14 通过。浏览器实测点击「资料库」无新开页面，URL 变为同源数据页。
 
 用户再次反馈「一点资料库还会跳新窗口」，核对服务端已无 `_blank`，判断为旧标签页/浏览器缓存继续使用旧 `studio-ui.js`。补充两项防缓存措施：`app/main.py` 为页面返回 `Cache-Control: no-store`、`/static/*` 返回 `no-cache`；七个页面 HTML 的 CSS/JS 引用统一加 `?v=20261213b`。重启 8000/8011 后实测：首页 `no-store`、静态资源 `no-cache`、页面引用均带版本号；浏览器子集回归（writer/storyboard/media/editing 共 7 项）通过。此后修改外壳无需用户强制刷新。
+
+### 页面切换动效
+
+用户反馈「界面之间切换不够丝滑，动态效果没加吗」。此前只有组件级动效（开屏、弹层、悬停、主题切换、探头猫），阶段之间的整页导航仍是硬刷新。本轮补充：
+
+- **跨文档 View Transition**：`@view-transition{navigation:auto}`，旧页淡出 180ms、新页淡入并上移 280ms；Edge/Chrome 生效，Firefox/Safari 自动忽略（渐进增强）。用 `pageswap`/`pagereveal` 事件验证导航确实走过渡。
+- **首绘主题底色**：`boot.js` 在 CSS 加载前按主题写入 `html` 背景，减少跨页导航白闪。
+- **换主题 240ms 颜色过渡**：切换瞬间临时给元素加颜色/边框过渡，避免整套配色瞬跳；`prefers-reduced-motion` 时不加。
+- **分镜内部视图切换**：镜头/文字审核/图片素材/视频与检查面板出现时 260ms 淡入上移。
+- 所有新增动效均受 `prefers-reduced-motion` 约束；不是 SPA，目标页数据仍按页加载，外壳先到、内容后填，下一步可考虑骨架屏或同文档局部切换。
+- 回归：浏览器子集 writer/storyboard/media/editing/api **7 passed**；资料库同窗口用例（pgvector 临时库）**1 passed**。

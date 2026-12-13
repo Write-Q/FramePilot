@@ -64,11 +64,23 @@ window.Frameow = (function () {
   function setTheme(id) {
     if (!validTheme(id)) return currentTheme();
     try { localStorage.setItem(THEME_KEY, id); } catch (e) {}
+    themeTransition();
     return applyTheme(id);
   }
   function followSystem() {
     try { localStorage.removeItem(THEME_KEY); } catch (e) {}
+    themeTransition();
     return applyTheme(systemTheme());
+  }
+  var themeTimer = null;
+  function themeTransition() {
+    try {
+      if (reduced.matches) return;
+      var root = document.documentElement;
+      root.classList.add('fw-theme-anim');
+      clearTimeout(themeTimer);
+      themeTimer = setTimeout(function () { root.classList.remove('fw-theme-anim'); }, 300);
+    } catch (e) {}
   }
   darkQuery.addEventListener('change', function () {
     if (!storedTheme()) applyTheme(systemTheme());
