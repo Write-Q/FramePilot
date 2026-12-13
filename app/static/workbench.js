@@ -254,7 +254,9 @@ function showError(message){
 // A small bridge keeps the existing writer controls and saved/draft rules authoritative.
 window.FramePilotWorkspace = {
  getContext(){const unsaved=!!project&&!!($('feedback').value.trim()||$('direction-feedback').value.trim()||document.querySelector('[name="direction"]:checked')||selectedDecisions().length);
- return {stage:'writer',project_id:project?.id||new URL(location.href).searchParams.get('project')||null,workspace_dirty:unsaved,project_label:project?.state?.card?.plot?.text?.slice(0,36)||'故事项目',version_label:project?'剧本 V'+project.state.version:'新项目',save_label:unsaved?'有未提交意见':'已保存',context_label:project?'剧本 V'+project.state.version:'新的创作讨论'};},
+  const mode={collaborative:'协作创作',free:'自由编剧',direct:'原稿直接制作',faithful:'旧版模式'}[project?.state?.mode]||'创作讨论';
+  const title=String(project?.state?.card?.plot?.text||'').replace(/\s+/g,' ').trim().slice(0,26)||'故事项目';
+  return {stage:'writer',project_id:project?.id||new URL(location.href).searchParams.get('project')||null,workspace_dirty:unsaved,project_label:title,version_label:project?'剧本 V'+project.state.version:'新项目',save_label:unsaved?'有未提交意见':'已保存',context_label:mode};},
  async refresh(result){if(this.getContext().workspace_dirty)throw Error('工作区有未提交意见，请先处理后重新读取。');const id=result.project_id||project?.id;if(id)await render(await api('/api/projects/'+encodeURIComponent(id)),{discardDraft:true});}
 };
 document.querySelector('main').addEventListener('input',()=>window.dispatchEvent(new Event('framepilot:studio-context')));

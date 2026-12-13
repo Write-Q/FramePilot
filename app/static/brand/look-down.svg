@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 104" role="img" aria-label="帧喵从窗口上沿向下看">
+<defs>
+<linearGradient id="coat" x2="0" y2="1"><stop stop-color="#33315a"/><stop offset="1" stop-color="#16152c"/></linearGradient>
+<linearGradient id="amber" x2="0" y2="1"><stop stop-color="#ee891c"/><stop offset="1" stop-color="#ffd56a"/></linearGradient>
+<g id="side">
+<path fill="#1b1a34" d="M22 64C14 42 21 7 27 6Q37 3 64 30Z"/>
+<path fill="#fc9768" d="M26 52Q22 29 29 12Q43 17 55 31L38 26L46 34L33 30L40 39Z"/>
+</g>
+<g id="eye">
+<path fill="#121022" d="M27 43Q42 51 53 51Q68 52 74 76Q46 80 36 52Z"/>
+<path fill="url(#amber)" d="M40 53Q63 50 71 74Q48 76 40 53Z"/>
+<path fill="#151223" d="M54 56Q65 60 71 74L59 73Q53 69 54 56Z"/>
+<circle cx="60" cy="63" r="1.7" fill="white"/>
+<path d="M32 72L9 68M32 77L5 78" stroke="#cba293" stroke-width="1.5" stroke-linecap="round"/>
+</g>
+<g id="paw" stroke="#191831" stroke-width="2.8" fill="#fff0d9"><path d="M23 87C25 70 51 71 55 88Q56 99 46 98Q41 102 35 99Q20 100 23 87Z"/><path d="M34 99Q31 94 34 89M46 98Q43 93 45 89" stroke="#d4a88e" stroke-width="1.7" fill="none"/></g>
+</defs>
+<use href="#side"/><use href="#side" transform="translate(160) scale(-1 1)"/>
+<path fill="url(#coat)" d="M14 68Q24 62 28 48C43 12 112 8 132 47Q136 59 148 63L137 68L145 72L124 89H38Z"/>
+<path fill="#ffedd8" d="M76 20C95 36 63 51 77 75L56 85L58 89H111L86 75C78 52 112 27 76 20Z"/>
+<use href="#eye"/><use href="#eye" transform="translate(160) scale(-1 1)"/>
+<path fill="#e87450" d="M74 79Q80 76 86 79L80 85Z"/>
+<use href="#paw"/><use href="#paw" transform="translate(160) scale(-1 1)"/>
+</svg>

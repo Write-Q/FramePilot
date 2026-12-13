@@ -1,7 +1,10 @@
 'use strict';
-/* Shared, dependency-free assistant shell. Workspace nodes keep their listeners and state. */
+/* Shared, dependency-free assistant shell. Workspace nodes keep their listeners and state.
+   视觉层由 frameow.css / frameow.js 提供；在缺少共享层（例如旧测试夹具）时回退到安全结构。 */
 window.FramePilotStudio=(()=>{
+  const FW=window.Frameow||null;
   const stages={writer:'编剧',storyboard:'分镜',editing:'剪辑'};
+  const stageItems=[['storyboard','创作板','board'],['writer','剧本','script'],['editing','剪辑','edit']];
   const efforts={default:'默认',none:'关闭',minimal:'极低',low:'低',medium:'中',high:'高',xhigh:'极高',max:'最高'};
   const statuses={pending:'待确认',executing:'执行中',accepted:'已完成',succeeded:'已完成',rejected:'已拒绝',failed:'执行失败',unknown:'结果未知',stale:'来源已变化',completed:'已完成'};
   const read=(key,fallback=null,area=localStorage)=>{try{return JSON.parse(area.getItem('framepilot:studio:'+key))??fallback;}catch{return fallback;}};
@@ -10,6 +13,7 @@ window.FramePilotStudio=(()=>{
   const node=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   const button=(text,action,cls='studio-button')=>{const n=node('button',cls,text);n.type='button';n.addEventListener('click',action);return n;};
   const plain=value=>typeof value==='string'?value:JSON.stringify(value,null,2);
+  const icon=(name,alt)=>{const img=document.createElement('img');img.src='/static/brand/icons/'+name+'.svg';img.alt=alt||'';img.width=20;img.height=20;img.loading='lazy';img.decoding='async';if(!alt)img.setAttribute('aria-hidden','true');return img;};
   async function request(path,body){
     let response;
     try{response=await fetch(path,body===undefined?{headers:{Accept:'application/json'}}:{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(body)});}catch{throw Object.assign(new Error('连接中断，尚不能确认请求结果。'),{unknown:true});}
@@ -24,16 +28,49 @@ window.FramePilotStudio=(()=>{
     if(document.querySelector('#studio-root'))return window.FramePilotStudio.current;
     const stage=options.stage||'writer',workspace=options.workspace;
     const root=node('div','studio-root');root.id='studio-root';root.dataset.stage=stage;
-    const nav=node('header','studio-nav');nav.id='studio-nav';nav.setAttribute('aria-label','制作工作台');
-    const brand=node('a','studio-brand','FramePilot');brand.href='/';nav.append(brand);
-    const stageNav=node('nav','studio-stages');stageNav.setAttribute('aria-label','制作阶段');nav.append(stageNav);
-    const links=Object.entries(stages).map(([value,label])=>{const a=node('a','studio-stage',label);a.dataset.stage=value;if(value===stage)a.setAttribute('aria-current','page');stageNav.append(a);return a;});
-    const dataStage=node('a','studio-stage','资料');dataStage.target='_blank';dataStage.rel='noopener';dataStage.title='项目资料与问答';
-    const restore=button('展开助手',()=>collapse(false),'studio-button studio-restore');restore.id='assistant-restore';restore.hidden=true;nav.append(restore);
+    /* ---------- 顶栏 ---------- */
+    const nav=node('header','studio-nav fw-topbar');nav.id='studio-nav';nav.setAttribute('aria-label','制作工作台');
+    const brand=FW?FW.brand.el({href:'/'}):(()=>{const a=node('a','studio-brand fw-brand','FramePilot');a.href='/';a.setAttribute('aria-label','返回 FramePilot 首页');return a;})();
+    nav.append(brand);
+    const projectChip=FW?FW.projects.chip({stage,onLoadProject:id=>{const url=new URL(location.href);url.searchParams.set('project',id);url.searchParams.delete('board');url.searchParams.delete('thread');location.assign(url.pathname+url.search);}}):null;
+    if(projectChip)nav.append(projectChip.el);
+    const stageNav=node('nav','studio-stages fw-nav');stageNav.setAttribute('aria-label','制作阶段');nav.append(stageNav);
+    const links={};
+    for(const [value,label,glyph] of stageItems){const a=node('a','studio-stage');a.dataset.stage=value;if(FW)a.append(icon(glyph));a.append(node('span','',label));if(value===stage)a.setAttribute('aria-current','page');stageNav.append(a);links[value]=a;}
+    const dataStage=node('a','studio-stage');dataStage.dataset.stage='data';dataStage.target='_blank';dataStage.rel='noopener';dataStage.title='项目资料与问答';if(FW)dataStage.append(icon('library'));dataStage.append(node('span','','资料库'));stageNav.insertBefore(dataStage,links.editing);
+    const actions=node('div','fw-actions');
+    const tasksLink=node('a','fw-icon-button studio-tasks-link');tasksLink.title='项目任务';tasksLink.setAttribute('aria-label','项目任务');if(FW)tasksLink.append(icon('tasks'));tasksLink.append(node('span','fw-tasks-label','任务'));tasksLink.hidden=true;
+    const searchButton=node('button','fw-icon-button studio-search');searchButton.type='button';searchButton.title='指令面板（Ctrl / ⌘ K）';searchButton.setAttribute('aria-label','打开指令面板');
+    searchButton.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    searchButton.addEventListener('click',()=>{if(FW)FW.palette.open();else setNotice('指令面板需要共享设计层，请刷新页面。');});
+    const settingsButton=node('button','fw-icon-button studio-settings-link');settingsButton.type='button';settingsButton.title='模型与接口设置';settingsButton.setAttribute('aria-label','模型与接口设置');if(FW)settingsButton.append(icon('settings'));settingsButton.append(node('span','fw-search-label','设置'));
+    if(FW){
+      const settingsPopover=node('div','fw-popover');settingsPopover.setAttribute('role','dialog');settingsPopover.setAttribute('aria-label','设置');
+      const settingsHead=node('div','fw-popover-head');settingsHead.append(node('strong','','设置'),node('span','','模型与接口'));settingsPopover.append(settingsHead);
+      const settingsMenu=node('div','fw-menu');
+      const entries=[['模型设置中心','/settings','settings'],['接口配置（分镜页）','/storyboard#config-details','settings'],['项目资料与检索配置',FW.projects.current()?'/static/data.html?project='+encodeURIComponent(FW.projects.current()):'/static/data.html','library'],['项目任务',FW.projects.current()?'/tasks?project='+encodeURIComponent(FW.projects.current()):'/tasks','tasks'],['接口文档','/docs','compose']];
+      for(const [label,href,glyph] of entries){const a=node('a','fw-menu-item');a.href=href;if(glyph)a.append(icon(glyph));a.append(node('span','',label));settingsMenu.append(a);}
+      settingsPopover.append(settingsMenu);
+      document.body.append(settingsPopover);
+      FW.popover(settingsButton,settingsPopover);
+    }else settingsButton.addEventListener('click',()=>location.assign('/storyboard#config-details'));
+    actions.append(tasksLink,searchButton,settingsButton);
+    if(FW)actions.append(FW.theme.button());
+    const restore=button('展开助手',()=>collapse(false),'studio-button studio-restore');restore.id='assistant-restore';restore.hidden=true;restore.classList.add('studio-restore-button');actions.append(restore);
+    if(FW){
+      const avatar=node('button','fw-avatar');avatar.type='button';avatar.setAttribute('aria-label','关于帧喵与快捷键');avatar.title='关于帧喵';
+      const avatarImg=document.createElement('img');avatarImg.src='/static/brand/frameow-app.svg';avatarImg.alt='';avatarImg.setAttribute('aria-hidden','true');avatar.append(avatarImg);
+      avatar.addEventListener('click',()=>FW.about());
+      actions.append(avatar);
+    }
+    nav.append(actions);
     const mobile=node('div','studio-mobile-tabs');mobile.setAttribute('role','group');mobile.setAttribute('aria-label','切换面板');
     const chatTab=button('助手',()=>showMobile('assistant')),workspaceTab=button('工作区',()=>showMobile('workspace'));mobile.append(chatTab,workspaceTab);
+    /* ---------- 助手面板 ---------- */
     const panel=node('aside','studio-assistant');panel.id='assistant-panel';panel.setAttribute('aria-label','制作助手');
-    const panelHead=node('div','studio-assistant-header');const heading=node('h2','','制作助手');
+    const panelHead=node('div','studio-assistant-header');
+    if(FW){const badge=node('span','studio-assistant-brand');badge.append(icon('assistant'));panelHead.append(badge);}
+    const heading=node('h2','','制作助手');
     const refreshButton=button('刷新会话',()=>refresh(),'studio-button studio-text-button');refreshButton.title='重新读取会话，不重新发送请求';
     const collapseButton=button('收起助手',()=>collapse(true),'studio-button studio-text-button');
     panelHead.append(heading,refreshButton,collapseButton);
@@ -75,7 +112,7 @@ window.FramePilotStudio=(()=>{
     function collapse(value){root.classList.toggle('studio-assistant-collapsed',value);restore.hidden=!value;collapseButton.setAttribute('aria-expanded',String(!value));write('collapsed',value);if(value)restore.focus();else input.focus();}
     if(read('collapsed',false)){root.classList.add('studio-assistant-collapsed');restore.hidden=false;}
     function showMobile(value){root.dataset.mobile=value;chatTab.setAttribute('aria-pressed',String(value==='assistant'));workspaceTab.setAttribute('aria-pressed',String(value==='workspace'));}
-    showMobile(stage==='storyboard'?'workspace':'assistant');
+    showMobile(stage==='storyboard'||stage==='editing'?'workspace':'assistant');
     const resizeDirection=stage==='storyboard'?-1:1;
     separator.addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();resize(event.key==='Home'?300:event.key==='End'?560:width+resizeDirection*(event.key==='ArrowRight'?20:-20));}});
     separator.addEventListener('pointerdown',event=>{if(event.button!==0)return;event.preventDefault();const start=event.clientX,initial=width;separator.setPointerCapture(event.pointerId);root.classList.add('studio-resizing');const move=e=>resize(initial+resizeDirection*(e.clientX-start));const end=()=>{separator.removeEventListener('pointermove',move);separator.removeEventListener('pointerup',end);separator.removeEventListener('pointercancel',end);root.classList.remove('studio-resizing');};separator.addEventListener('pointermove',move);separator.addEventListener('pointerup',end);separator.addEventListener('pointercancel',end);});
@@ -86,8 +123,11 @@ window.FramePilotStudio=(()=>{
       if(ctx.project_id){
         dataStage.href='/static/data.html?project='+encodeURIComponent(ctx.project_id);
         if(!dataStage.isConnected)stageNav.append(dataStage);
-      }else dataStage.remove();
-      [...links,configLink].forEach(a=>{const url=new URL(a===configLink?'/storyboard':a.dataset.stage==='writer'?'/':'/'+a.dataset.stage,location.origin);if(ctx.project_id)url.searchParams.set('project',ctx.project_id);if(ctx.storyboard_id)url.searchParams.set('board',ctx.storyboard_id);if(thread?.id&&thread.project_id===projectOf(ctx))url.searchParams.set('thread',thread.id);if(a===configLink)url.hash='config-details';a.href=url.pathname+url.search+url.hash;});}
+        tasksLink.href='/tasks?project='+encodeURIComponent(ctx.project_id);tasksLink.hidden=false;
+      }else{dataStage.remove();tasksLink.hidden=true;}
+      [...Object.values(links),configLink].forEach(a=>{const stageKey=a.dataset?.stage||'';const url=new URL(a===configLink?'/storyboard':stageKey==='writer'?'/':'/'+stageKey,location.origin);if(ctx.project_id)url.searchParams.set('project',ctx.project_id);if(ctx.storyboard_id)url.searchParams.set('board',ctx.storyboard_id);if(thread?.id&&thread.project_id===projectOf(ctx))url.searchParams.set('thread',thread.id);if(a===configLink)url.hash='config-details';a.href=url.pathname+url.search+url.hash;});
+      projectChip?.update({id:ctx.project_id,label:ctx.project_label||''});
+    }
     function renderContext(){const ctx=currentContext();scope.replaceChildren(node('span','studio-context-stage',stages[stage]));if(ctx.project_id){const p=node('span','studio-context-detail',ctx.project_label||'项目 '+ctx.project_id);p.title=ctx.project_label||ctx.project_id;scope.append(p);}else scope.append(node('span','studio-context-detail','未绑定项目'));if(ctx.version_label||ctx.source_version||ctx.version)scope.append(node('span','studio-context-detail',ctx.version_label||'V'+(ctx.source_version||ctx.version)));if(ctx.shot_key){const shot=button('镜头 '+ctx.shot_key,()=>options.onNavigateReference?.({project_id:ctx.project_id,storyboard_id:ctx.storyboard_id,shot_key:ctx.shot_key}),'studio-context-reference');scope.append(shot);}workHeading.hidden=![ctx.project_label,ctx.version_label,ctx.save_label,ctx.context_label].some(Boolean);workTitle.textContent=ctx.project_label||stages[stage]+'工作区';workMeta.textContent=[ctx.version_label,ctx.save_label,ctx.context_label].filter(Boolean).join(' · ');updateLinks();}
     function profileSync(){const chosen=profiles.find(p=>p.id+':'+p.version===model.value);selected=model.value;const old=effort.value||read('effort:'+selected,'default',sessionStorage);const values=chosen?.reasoning_options?.length?chosen.reasoning_options:['default'];effort.replaceChildren(...values.map(value=>{const o=node('option','',efforts[value]||value);o.value=value;return o;}));effort.value=values.includes(old)?old:values[0];effort.title=values.length===1?'配置未声明其他思考等级，沿用服务默认':'按模型配置声明显示';syncControls();}
     function syncControls(){if(pending?.kind==='message'&&pending.body.profile){const frozen=pending.body.profile.profile_id+':'+pending.body.profile.version;if(![...model.options].some(o=>o.value===frozen)){const o=node('option','','上次请求的模型 · V'+pending.body.profile.version);o.value=frozen;model.append(o);}model.value=frozen;const frozenEffort=pending.body.reasoning_effort||'default';if(![...effort.options].some(o=>o.value===frozenEffort)){const o=node('option','',efforts[frozenEffort]||frozenEffort);o.value=frozenEffort;effort.append(o);}effort.value=frozenEffort;}const configured=profiles.some(p=>p.id+':'+p.version===model.value);send.disabled=!thread||busy||!!pending||thread.active||!configured||!input.value.trim()||thread.project_id!==projectOf(currentContext());model.disabled=busy||!!pending;effort.disabled=busy||!!pending||!configured||effort.options.length<2;configLink.hidden=profiles.length>0;attachButton.disabled=busy;}
@@ -118,8 +158,8 @@ window.FramePilotStudio=(()=>{
     function renderMessages(){
       const nearBottom=messages.scrollHeight-messages.scrollTop-messages.clientHeight<90,top=messages.scrollTop;
       messages.replaceChildren();const entries=thread?.messages||[];const proposals=thread?.proposals||[];const displayed=new Set();
-      if(!entries.length&&!proposals.length){const empty=node('div','studio-empty');empty.append(node('h3','','一起推进这部作品'),node('p','','可以讨论故事、检查分镜，或整理剪辑思路。涉及修改时，助手会先给出建议，等你确认后执行。'));messages.append(empty);}
-      entries.forEach(m=>{const article=node('article','studio-message studio-message-'+m.role);article.dataset.message=m.id;const label=node('div','studio-message-label');if(m.role==='assistant'){const avatar=node('span','studio-message-avatar','F');avatar.setAttribute('aria-hidden','true');label.append(avatar);}label.append(node('span','studio-message-role',m.role==='user'?'你':m.role==='assistant'?'FramePilot':'会话记录'));article.append(label);if(m.context?.stage){const ref=node('span','studio-message-context',stages[m.context.stage]||m.context.stage);label.append(ref);}article.append(node('div','studio-message-text',m.text||''));if(m.status&&['unknown','failed','pending','running','executing'].includes(m.status))article.append(node('span','studio-message-state',statuses[m.status]||'处理中'));(m.proposals||[]).forEach(value=>{const p=typeof value==='string'?proposals.find(x=>x.id===value):proposals.find(x=>x.id===value.id)||value;if(p&&!displayed.has(p.id)){article.append(proposalNode(p));displayed.add(p.id);}});messages.append(article);});
+      if(!entries.length&&!proposals.length){const empty=node('div','studio-empty');const intro=node('div','studio-empty-intro');if(FW){const portrait=document.createElement('img');portrait.className='studio-empty-portrait';portrait.src='/static/brand/portrait.png';portrait.alt='';portrait.setAttribute('aria-hidden','true');portrait.decoding='async';intro.append(portrait);}intro.append(node('h3','','一起推进这部作品'),node('p','','可以讨论故事、检查分镜，或整理剪辑思路。涉及修改时，助手会先给出建议，等你确认后执行。'));empty.append(intro);messages.append(empty);}
+      entries.forEach(m=>{const article=node('article','studio-message studio-message-'+m.role);article.dataset.message=m.id;const label=node('div','studio-message-label');if(m.role==='assistant'){const avatar=node('span','studio-message-avatar');if(FW)avatar.append(icon('assistant'));else avatar.textContent='F';avatar.setAttribute('aria-hidden','true');avatar.classList.add('studio-message-avatar--brand');label.append(avatar);}label.append(node('span','studio-message-role',m.role==='user'?'你':m.role==='assistant'?'帧喵 Frameow':'会话记录'));article.append(label);if(m.context?.stage){const ref=node('span','studio-message-context',stages[m.context.stage]||m.context.stage);label.append(ref);}article.append(node('div','studio-message-text',m.text||''));if(m.status&&['unknown','failed','pending','running','executing'].includes(m.status))article.append(node('span','studio-message-state',statuses[m.status]||'处理中'));(m.proposals||[]).forEach(value=>{const p=typeof value==='string'?proposals.find(x=>x.id===value):proposals.find(x=>x.id===value.id)||value;if(p&&!displayed.has(p.id)){article.append(proposalNode(p));displayed.add(p.id);}});messages.append(article);});
       proposals.filter(p=>!displayed.has(p.id)).forEach(p=>messages.append(proposalNode(p)));
       messages.scrollTop=nearBottom?messages.scrollHeight:top;
     }
