@@ -1,95 +1,174 @@
 <!doctype html>
 <html lang="zh-CN">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>项目资料 · FramePilot</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#f5f6f1;color:#213b32;font:16px/1.65 system-ui,sans-serif}
-main{max-width:1080px;margin:auto;padding:4vw}
-header,form,article{border-bottom:1px solid #ccd7cc;padding:18px 0}
-header{display:flex;justify-content:space-between;align-items:center;gap:1rem}
-h1,h2,p{margin:0 0 .6rem}h1{font-size:28px}h2{font-size:19px}
-aside,small,#status{font-size:14px;color:#496454}
-.grid{display:grid;grid-template-columns:2fr 3fr;gap:5vw}
-.grid>*{min-width:0}
-.modes{display:flex;gap:4px;background:#e4eae0;padding:4px;border-radius:10px}
-.modes label{flex:1;position:relative;text-align:center;cursor:pointer}
-.modes input{position:absolute;width:1px;height:1px;opacity:0}
-.modes span{display:block;padding:7px 0;border-radius:7px}
-.modes input:checked+span{background:white;color:#185b46;font-weight:650;box-shadow:0 1px 3px #213b3226}
-.modes input:focus-visible+span{outline:2px solid #185b46}
-#hint{display:block;margin:8px 0 14px}
-.actions,.actions label{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.actions{justify-content:space-between}
-#limit{width:74px;margin:0}
-input[type=checkbox]{display:inline;width:auto;margin:0 6px 0 0;accent-color:#185b46}
-#qa{padding:14px 0;border-bottom:1px solid #ccd7cc}
-#qa summary{cursor:pointer;font-weight:600}
-#qa label,#qa small{display:block;margin:8px 0}
-#qa select{display:block;width:100%;font:inherit;padding:8px;border:1px solid #bac9bd;background:white;border-radius:7px}
-#hits blockquote{margin:6px 0 14px;padding:8px 14px;border-left:3px solid #51846a;white-space:pre-wrap;overflow-wrap:anywhere}
-article small{display:block;margin-bottom:6px}
-article .match{color:#185b46}
-input,textarea,button{font:inherit;border:1px solid #bac9bd;padding:9px 12px;border-radius:7px}
-input,textarea{display:block;width:100%;margin:4px 0 14px;background:white}
-button{background:#185b46;color:white;cursor:pointer;border:0}
-button:disabled{opacity:.55}article button{background:#e0eadf;color:#164832}
-pre,p,li,h2,small{overflow-wrap:anywhere;white-space:pre-wrap}
-pre{font:inherit}dialog{width:min(740px,92vw);border:none;border-radius:12px;padding:24px}
-dialog::backdrop{background:#102b2588}dialog button{position:sticky;top:0;float:right}
-@media(max-width:720px){.grid{display:flex;flex-direction:column-reverse}main{padding:5vw}}
-</style>
-<main>
-<header><div><h1>项目资料</h1><small id="project"></small></div><strong>FramePilot</strong></header>
-<p id="status" role="status"></p>
-<div class="grid">
-<aside>
+<title>资料库 · 帧喵 Frameow</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="/static/brand/frameow-app.svg" type="image/svg+xml">
+<script src="/static/frameow/boot.js"></script>
+<link rel="stylesheet" href="/static/frameow-data.css">
+<link rel="stylesheet" href="/static/frameow/frameow.css">
+<script defer src="/static/frameow/frameow.js"></script>
+</head>
+<body class="fd-page">
+<main class="fd-shell">
+<p id="status" class="fd-status" role="status"></p>
+<div class="fd-grid">
+<aside class="fd-col fd-col-sources" aria-labelledby="sources-title">
+<section class="fd-card fd-sources-card">
+<header class="fd-card-head">
+<div class="fd-heading">
+<span class="fw-eyebrow">SOURCES</span>
+<h1 id="sources-title">项目资料</h1>
+<small id="project" class="fd-project"></small>
+</div>
+<img class="fd-head-icon" src="/static/brand/icons/library.svg" alt="" width="22" height="22" aria-hidden="true">
+</header>
+<div class="fd-search" role="search">
+<svg class="fd-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+<input id="source-search" type="search" placeholder="搜索资料" aria-label="搜索资料，聚焦检索框" autocomplete="off">
+<span class="fd-search-hint" aria-hidden="true">检索</span>
+</div>
+<div class="fd-list-head">
+<span class="fd-list-title">全部文档</span>
+<span id="doc-count" class="fd-count" hidden></span>
+</div>
+<ul id="sources" class="fd-source-list" aria-label="全部文档"></ul>
+</section>
+
+<section class="fd-card fd-import-card" aria-labelledby="import-title">
 <form id="importer">
-<h2>导入文本</h2>
-<label>本地文件（UTF-8）<input type="file" id="file" accept=".txt,.md,.markdown"></label>
-<label>资料名称<input id="title" required maxlength="160" placeholder="例如，展馆开放说明"></label>
-<label>原文<textarea id="body" rows="8" required maxlength="50000" placeholder="也可以直接粘贴文本，最多 5 万字"></textarea></label>
-<p>同名更新会保留旧版。请仅导入有权使用的资料。</p>
-<button>保存到本项目</button>
+<details class="fd-import" open>
+<summary class="fd-import-summary">
+<span id="import-title" class="fd-import-title">导入文本</span>
+<span class="fd-import-meta">UTF-8 · 最多 5 万字</span>
+</summary>
+<div class="fd-import-body">
+<label class="fd-field">
+<span class="fd-field-label">本地文件（UTF-8）</span>
+<input type="file" id="file" accept=".txt,.md,.markdown">
+</label>
+<label class="fd-field">
+<span class="fd-field-label">资料名称</span>
+<input id="title" required maxlength="160" placeholder="例如，展馆开放说明">
+</label>
+<label class="fd-field">
+<span class="fd-field-label">原文</span>
+<textarea id="body" rows="5" required maxlength="50000" placeholder="也可以直接粘贴文本，最多 5 万字"></textarea>
+</label>
+<p class="fd-note">同名更新会保留旧版。请仅导入有权使用的资料。</p>
+<button class="fd-primary fd-block" type="submit">保存到本项目</button>
+</div>
+</details>
 </form>
-<h2>当前资料</h2><ul id="sources"></ul>
-<h2>创作依据</h2>
-<p>选择后可在编剧或分镜中使用，不会自动提交模型。</p>
-<div id="pins"></div>
-<p><a id="writer-link">返回编剧</a> · <a id="board-link">进入分镜</a></p>
+</section>
+
+<section class="fd-card fd-pins-card" aria-labelledby="pins-title">
+<header class="fd-card-head">
+<div class="fd-heading">
+<span class="fw-eyebrow">EVIDENCE</span>
+<h2 id="pins-title" class="fd-h2">已选创作依据 <span id="pins-count" class="fd-count" hidden></span></h2>
+</div>
+<img class="fd-head-icon" src="/static/brand/icons/cite.svg" alt="" width="22" height="22" aria-hidden="true">
+</header>
+<p class="fd-note">选择后可在编剧或分镜中使用，不会自动提交模型。</p>
+<div id="pins" class="fd-pins"></div>
+</section>
+
+<p class="fd-links">
+<a id="writer-link">返回编剧</a>
+<span class="fd-sep" aria-hidden="true">·</span>
+<a id="board-link">进入分镜</a>
+</p>
 </aside>
-<section>
-<form id="finder">
-<h2>查找原文与提问</h2>
-<p><small id="settings">读取检索配置中…</small></p>
-<div class="modes" role="radiogroup" aria-label="检索方式">
+
+<section class="fd-col fd-col-main" aria-labelledby="finder-title">
+<section class="fd-card fd-search-card">
+<header class="fd-card-head">
+<div class="fd-heading">
+<span class="fw-eyebrow">RETRIEVE · ASK</span>
+<h2 id="finder-title" class="fd-h2">检索与问答</h2>
+</div>
+<img class="fd-head-icon" src="/static/brand/icons/assistant.svg" alt="" width="22" height="22" aria-hidden="true">
+</header>
+<form id="finder" class="fd-finder">
+<p class="fd-settings"><small id="settings">读取检索配置中…</small></p>
+<div class="modes fd-modes" role="radiogroup" aria-label="检索方式">
 <label><input type="radio" name="mode" value="hybrid" checked><span>混合</span></label>
 <label><input type="radio" name="mode" value="semantic"><span>语义</span></label>
 <label><input type="radio" name="mode" value="bm25"><span>关键词</span></label>
 </div>
-<small id="hint"></small>
+<small id="hint" class="fd-hint"></small>
 <input aria-label="检索词" id="query" required maxlength="500" placeholder="例如，北门开放时间">
-<div class="actions">
-<label>最多返回片段数<input id="limit" type="number" min="1" max="20" required value="5"></label>
-<label><input type="checkbox" id="rerank">BGE 精排</label>
-<button>检索资料</button>
+<div class="actions fd-actions">
+<label class="fd-limit">最多返回片段数<input id="limit" type="number" min="1" max="20" required value="5"></label>
+<label class="fd-check"><input type="checkbox" id="rerank">BGE 精排</label>
+<button class="fd-primary" type="submit">检索资料</button>
 </div>
 </form>
-<details id="qa">
-<summary>向项目资料提问 · 远程 API</summary>
-<small>使用上方问题和检索方式。点击下方按钮会将问题及最多五个片段的节选发给所选服务，计入项目调用额度，可能产生费用。</small>
-<label>资料问答<select id="data_answer"></select></label>
-<label><input type="checkbox" id="auto">让模型决定是否查资料（自由创作可跳过检索）</label>
-<div id="routing" hidden><label>检索决策 · 只发送问题<select id="data_route"></select></label></div>
-<small><a href="/storyboard#config-details" target="_blank" rel="noopener">管理独立模型配置</a> · 保存后刷新此页</small>
-<button id="ask" type="button">按资料回答 · 最多 1 次调用</button>
-</details>
-<div id="hits"></div>
 </section>
+
+<div id="hits" class="fd-hits" role="region" aria-live="polite" aria-label="检索结果与问答"></div>
+
+<details id="qa" class="fd-card fd-qa">
+<summary class="fd-qa-summary">向项目资料提问 · 远程 API</summary>
+<div class="fd-qa-body">
+<p class="fd-note">使用上方问题和检索方式。点击下方按钮会将问题及最多五个片段的节选发给所选服务，计入项目调用额度，可能产生费用。</p>
+<label class="fd-field">
+<span class="fd-field-label">资料问答</span>
+<select id="data_answer"></select>
+</label>
+<label class="fd-check"><input type="checkbox" id="auto">让模型决定是否查资料（自由创作可跳过检索）</label>
+<div id="routing" hidden>
+<label class="fd-field">
+<span class="fd-field-label">检索决策 · 只发送问题</span>
+<select id="data_route"></select>
+</label>
 </div>
-<dialog id="reader"><button onclick="this.parentElement.close()">关闭</button><h2 id="caption"></h2><pre id="original"></pre></dialog>
+<p class="fd-note"><a href="/storyboard#config-details" target="_blank" rel="noopener">管理独立模型配置</a> · 保存后刷新此页</p>
+<button id="ask" type="button" class="fd-primary fd-block">按资料回答 · 最多 1 次调用</button>
+</div>
+</details>
+</section>
+
+<aside class="fd-col fd-col-locate" aria-labelledby="locate-title">
+<section class="fd-card fd-locate-card">
+<header class="fd-card-head">
+<div class="fd-heading">
+<span class="fw-eyebrow">SOURCE · LOCATE</span>
+<h2 id="locate-title" class="fd-h2">原文定位</h2>
+</div>
+<img class="fd-head-icon" src="/static/brand/icons/library.svg" alt="" width="22" height="22" aria-hidden="true">
+</header>
+<div id="locate-empty" class="fd-empty">
+<p>在检索结果或问答引文里点「查看原文」，这里会出现来源、版本、片段与原文高亮。</p>
+<p class="fd-note">原文按项目、版本和块序号定位；引用版本失效时会提示重选。</p>
+</div>
+<div id="locate-body" class="fd-locate-body" hidden>
+<span class="fw-eyebrow">当前引用</span>
+<p id="locate-caption" class="fd-locate-caption"></p>
+<p id="locate-quote" class="fd-locate-quote"></p>
+<button id="locate-reopen" type="button" class="fd-secondary fd-block">打开完整原文</button>
+</div>
+</section>
+<section class="fd-card fd-tips">
+<span class="fw-eyebrow">REFERENCE RULES</span>
+<ul class="fd-tip-list">
+<li>检索结果、模型回答与原文分开显示；引用只渲染服务端核验的来源。</li>
+<li>问答会把问题与最多五个片段节选发送到所选远程配置，计入项目额度。</li>
+<li>固定依据不会自动改写已生成内容；资料更新后需要人工确认版本。</li>
+</ul>
+</section>
+</aside>
+</div>
 </main>
+<dialog id="reader" class="fd-reader" aria-labelledby="caption">
+<button type="button" class="fd-reader-close" onclick="this.parentElement.close()">关闭</button>
+<h2 id="caption"></h2>
+<pre id="original"></pre>
+<p class="fd-reader-note">完整原文按项目与版本读取；高亮为本次引用片段，按 Esc 或「关闭」返回。</p>
+</dialog>
 <script>
 const get = id => document.getElementById(id);
 const project = new URLSearchParams(location.search).get('project');
@@ -293,4 +372,6 @@ get('ask').onclick=()=>{
 };
 run(async()=>{await list();await loadRoles();});
 </script>
+<script defer src="/static/frameow-data.js"></script>
+</body>
 </html>
