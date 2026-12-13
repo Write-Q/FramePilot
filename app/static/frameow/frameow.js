@@ -543,6 +543,29 @@ window.Frameow = (function () {
     }
   });
 
+  /* ---------- 页面级导航过渡 ---------- */
+  // 同源普通链接：先让当前页淡出，再交给浏览器加载；目标页由 boot.js 在外壳就绪后淡入。
+  // 表单提交、脚本跳转和浏览器前进后退仍按原生行为，不做拦截。
+  (function interceptPageLinks() {
+    document.addEventListener('click', function (event) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+      if (!link || link.target === '_blank' || link.hasAttribute('download')) return;
+      var href = link.getAttribute('href');
+      if (!href || href.charAt(0) === '#' || /^(mailto:|tel:|javascript:)/i.test(href)) return;
+      var url;
+      try { url = new URL(link.href, location.href); } catch (e) { return; }
+      if (url.origin !== location.origin) return;
+      if (url.pathname === location.pathname && url.search === location.search) return;
+      if (reduced.matches) return;
+      var root = document.documentElement;
+      event.preventDefault();
+      if (root.classList.contains('fw-page-out')) return;
+      root.classList.add('fw-page-out');
+      window.setTimeout(function () { location.assign(link.href); }, 170);
+    });
+  })();
+
   /* ---------- 探头猫 ---------- */
   function peek(host, options) {
     if (!host) return null;

@@ -60,12 +60,30 @@
   }
 
   var bootTheme = applyTheme(currentTheme());
+  var bootOverlay = null;
   // 首绘前的底色：避免跨页导航时出现白屏闪烁（CSS 尚未加载时也有主题底色）。
   try {
+    document.documentElement.classList.add('fw-page-boot');
     var early = document.createElement('style');
     early.id = 'fw-early-bg';
-    early.textContent = 'html{background:' + (THEME_BG[bootTheme] || '#edf3fe') + '}';
+    var bg = THEME_BG[bootTheme] || '#edf3fe';
+    early.textContent = ':root[data-fw-theme]{background:' + bg + '}html.fw-page-boot body{opacity:0}' +
+      '#fw-boot{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:' + bg + ';pointer-events:none;transition:opacity 180ms ease-out}' +
+      '#fw-boot[data-done=true]{opacity:0}' +
+      '#fw-boot img{width:46px;height:46px;border-radius:13px;animation:fw-boot-pulse 1.15s ease-in-out infinite}' +
+      '@keyframes fw-boot-pulse{0%,100%{transform:scale(1);opacity:.72}50%{transform:scale(1.06);opacity:1}}' +
+      '@media(prefers-reduced-motion:reduce){#fw-boot img{animation:none;opacity:.9}}';
     document.documentElement.appendChild(early);
+    if (!reduced()) {
+      bootOverlay = document.createElement('div');
+      bootOverlay.id = 'fw-boot';
+      bootOverlay.setAttribute('aria-hidden', 'true');
+      var bootIcon = document.createElement('img');
+      bootIcon.src = '/static/brand/frameow-app.svg';
+      bootIcon.alt = '';
+      bootOverlay.appendChild(bootIcon);
+      document.documentElement.appendChild(bootOverlay);
+    }
   } catch (error) {}
   var state = { theme: bootTheme, scheme: THEMES[bootTheme] || 'light', done: false, fallback: false, mode: null };
   var overlay = null, video = null, timers = [], onDone = [];
@@ -223,4 +241,37 @@
   } catch (error) {
     root.dataset.fwSplash = 'off';
   }
+
+  // 页面级过渡：DOM 就绪（外壳与首屏脚本已执行）后淡入；最长 2.5s 兜底，避免脚本异常导致白屏。
+  function revealPage() {
+    try {
+      if (!root.classList.contains('fw-page-boot')) return;
+      root.classList.remove('fw-page-boot');
+      if (reduced()) return;
+      root.classList.add('fw-page-in');
+      setTimeout(function () { root.classList.remove('fw-page-in'); }, 320);
+      if (bootOverlay) {
+        var overlay = bootOverlay;
+        bootOverlay = null;
+        overlay.dataset.done = 'true';
+        setTimeout(function () { try { overlay.remove(); } catch (e) {} }, 220);
+      }
+    } catch (error) {
+      root.classList.remove('fw-page-boot');
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', revealPage, { once: true });
+  else revealPage();
+  setTimeout(revealPage, 2500);
+  // 从往返缓存恢复时，清掉离开时的淡出状态。
+  window.addEventListener('pageshow', function (event) {
+    if (!event.persisted) return;
+    try {
+      root.classList.remove('fw-page-boot', 'fw-page-out');
+      if (!reduced()) {
+        root.classList.add('fw-page-in');
+        setTimeout(function () { root.classList.remove('fw-page-in'); }, 320);
+      }
+    } catch (error) {}
+  });
 })();

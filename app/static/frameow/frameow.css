@@ -96,6 +96,9 @@
 }
 @media(max-width:767px){:root{--fw-topbar-h:60px}}
 html{background:var(--fw-bg);-webkit-text-size-adjust:100%}
+/* 页面自带的 :root 背景色会在旧样式里覆盖 html；主题背景需要更高优先级，
+   否则淡出/淡入时会露出与主题不一致的底色（暗色主题下像闪白/闪黑）。 */
+:root[data-fw-theme]{background:var(--fw-bg)}
 [data-fw-theme] body{background:var(--fw-bg);color:var(--fw-ink);font-family:var(--fw-font-sans);font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 body{accent-color:var(--fw-pri)}
 a{color:var(--fw-pri);text-underline-offset:3px}
@@ -297,12 +300,13 @@ body.fw-has-chrome .fw-topbar{background:color-mix(in srgb,var(--fw-paper) 94%,t
 .studio-message-avatar--brand img{width:118%;height:118%;object-fit:contain;background:var(--fw-paper)}
 
 /* ---------- 6. 共享动画与工具类 ---------- */
-/* 跨文档导航：页面之间淡入淡出 + 轻微上移，避免整页刷新式硬切（Chromium/Edge 支持，其它浏览器自动忽略）。 */
-@view-transition { navigation: auto; }
-::view-transition-old(root){animation:fw-page-leave 180ms cubic-bezier(.4,0,.6,1) both}
-::view-transition-new(root){animation:fw-page-enter 280ms cubic-bezier(.2,.7,.3,1) both}
-@keyframes fw-page-leave{to{opacity:0;transform:translateY(-4px)}}
-@keyframes fw-page-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* 页面级导航过渡由 boot.js 在首绘前控制：旧页淡出 → 目标页外壳就绪后淡入。
+   不使用 View Transition 的整页截图交叉淡入，避免暗色主题下出现黑屏空档。 */
+html.fw-page-boot body{opacity:0}
+html.fw-page-out body{animation:fw-page-out 170ms cubic-bezier(.4,0,.7,1) both}
+html.fw-page-in body{animation:fw-page-in 280ms cubic-bezier(.2,.7,.3,1) both}
+@keyframes fw-page-out{to{opacity:0}}
+@keyframes fw-page-in{from{opacity:0}to{opacity:1}}
 @keyframes fw-fade-in{from{opacity:0}to{opacity:1}}
 @keyframes fw-rise-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 /* 换主题时短暂给颜色过渡，避免整套配色瞬间跳变。 */
