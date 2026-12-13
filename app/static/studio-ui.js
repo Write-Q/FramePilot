@@ -37,7 +37,7 @@ window.FramePilotStudio=(()=>{
     const stageNav=node('nav','studio-stages fw-nav');stageNav.setAttribute('aria-label','制作阶段');nav.append(stageNav);
     const links={};
     for(const [value,label,glyph] of stageItems){const a=node('a','studio-stage');a.dataset.stage=value;if(FW)a.append(icon(glyph));a.append(node('span','',label));if(value===stage)a.setAttribute('aria-current','page');stageNav.append(a);links[value]=a;}
-    const dataStage=node('a','studio-stage');dataStage.dataset.stage='data';dataStage.target='_blank';dataStage.rel='noopener';dataStage.title='项目资料与问答';if(FW)dataStage.append(icon('library'));dataStage.append(node('span','','资料库'));stageNav.insertBefore(dataStage,links.editing);
+    const dataStage=node('a','studio-stage');dataStage.dataset.stage='data';dataStage.title='项目资料与问答';if(FW)dataStage.append(icon('library'));dataStage.append(node('span','','资料库'));stageNav.insertBefore(dataStage,links.editing);
     const actions=node('div','fw-actions');
     const tasksLink=node('a','fw-icon-button studio-tasks-link');tasksLink.title='项目任务';tasksLink.setAttribute('aria-label','项目任务');if(FW)tasksLink.append(icon('tasks'));tasksLink.append(node('span','fw-tasks-label','任务'));tasksLink.hidden=true;
     const searchButton=node('button','fw-icon-button studio-search');searchButton.type='button';searchButton.title='指令面板（Ctrl / ⌘ K）';searchButton.setAttribute('aria-label','打开指令面板');

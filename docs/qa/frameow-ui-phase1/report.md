@@ -162,6 +162,15 @@ node --test --experimental-test-isolation=none tests\editing-ux.test.cjs
 
 回归：`node --test tests/studio-ui.test.cjs tests/editing-ux.test.cjs` → **26/26 passed**。
 
+### 4.8 用户反馈：资料库不再新开窗口
+
+旧资料库页是独立页面，历史入口使用 `target="_blank"`。接入共享外壳并共享项目上下文后，继续新开窗口会打断阶段导航；用户反馈后已改为同窗口跳转：
+
+- 顶栏「资料库」、剧本页「项目资料」、右栏「检索资料与提问」均移除 `target="_blank"`，保留 `/static/data.html?project=…` 地址与深链接。
+- 浏览器实测点击后无新页面，当前页 URL 变为同源数据页。
+- `tests/data-workbench.cjs` 更新为同窗口断言，在 pgvector 临时库下 **1 passed**；`studio-ui.test.cjs` 14/14 通过。
+- 资料库依赖集成数据服务：请按 README 用 `python -m scripts.start_data` 启动 8011；只用 8000 旧业务库时资料库接口会如实提示检查迁移状态。
+
 其余页面与修复前截图不受影响。
 
 ## 5　风险与已知问题

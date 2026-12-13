@@ -56,7 +56,7 @@ async function render(value,{discardDraft=false}={}){
  $('output').hidden=false;$('project-id').value=value.id;localStorage.setItem('framepilot:last-project',value.id);
  let dataLink=$('data-link');
  if(!dataLink){
-  dataLink=el('a','项目资料 ↗');dataLink.id='data-link';dataLink.target='_blank';dataLink.rel='noopener';
+  dataLink=el('a','项目资料');dataLink.id='data-link';
   $('identifier').after(dataLink);
  }
  dataLink.href='/static/data.html?project='+encodeURIComponent(value.id);

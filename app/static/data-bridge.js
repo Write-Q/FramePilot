@@ -10,10 +10,8 @@ window.FramePilotEvidence=(()=>{
     panel.id='evidence-panel';
     panel.append(el('summary','创作依据 · 从项目资料选择'));
     anchor.after(panel);
-    const link=el('a','检索资料与提问 ↗');
+    const link=el('a','检索资料与提问');
     link.href='/static/data.html?project='+encodeURIComponent(projectId);
-    link.target='_blank';
-    link.rel='noopener';
     const reload=el('button','刷新依据');
     reload.type='button';
     reload.className='secondary';

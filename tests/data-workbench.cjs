@@ -13,7 +13,9 @@ const assert = require('node:assert/strict');
     await home.click('.studio-tools > summary');
     await home.locator('#project-id').fill(id);
     await home.locator('#load-form').evaluate(form=>form.requestSubmit());
-    const [page] = await Promise.all([home.waitForEvent('popup'), home.click('#data-link')]);
+    // 资料库已接入共享外壳，与阶段导航一样在当前窗口打开；保留同一项目上下文。
+    await Promise.all([home.waitForURL(url=>url.pathname==='/static/data.html'), home.click('#data-link')]);
+    const page = home;
     page.setDefaultTimeout(8000);
     const body = '🌲'.repeat(480)+'北门每天九点开馆';
     await page.setInputFiles('#file',{name:'展馆.md',mimeType:'text/markdown',buffer:Buffer.from(body)});
@@ -45,10 +47,13 @@ const assert = require('node:assert/strict');
     assert.ok((await page.textContent('blockquote')).includes('北门每天九点开馆'));
     await page.locator('article button').last().click();
     await page.waitForSelector('#pins details');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390));
+    await home.setViewportSize({width:1280,height:720});
+    await home.goto(process.env.FRAMEPILOT_UI_URL+'/?project='+id);
+    await home.waitForSelector('#evidence-panel summary');
     await home.click('#evidence-panel summary');
     await home.click('#evidence-panel button:last-child');
     await home.waitForFunction(()=>document.getElementById('feedback').value.includes('北门每天九点开馆'));
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=390));
     assert.equal(await home.locator('.studio-stages a[href*="data.html"]').count(),1);
     const confirmed=await home.request.post(process.env.FRAMEPILOT_UI_URL+'/api/projects/'+id+'/resume',
       {data:{action:'confirm',version:state.version,interrupt_id:interrupt.id}});

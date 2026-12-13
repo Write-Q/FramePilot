@@ -68,3 +68,7 @@
 - **项目下拉展开不完整/被打断**：弹层此前在任意 scroll（包括助手消息自动滚动、工作区滚动）时直接关闭，并且固定在打开瞬间的位置。改为滚动时跟随触发器重新定位、不关闭；下方空间不足时自动翻到上方；打开时按触发器包围盒定位并限制最大高度。实测打开后滚动工作区仍保持 `data-open=true`，高度 286px 完整可见；短视口（500/600px 高）也不裁切。
 - **主导航胶囊宽度**：核对 writer/board/editing 三页，四个胶囊宽度与位置完全一致（93.5/80/93.5/80，x 不动），排除切换页面时的跳动。
 - 回归：`node --test tests/studio-ui.test.cjs tests/editing-ux.test.cjs` → **26/26 passed**。证据截图 `docs/qa/frameow-ui-phase1/final/13-topbar-stable-popover.png`。
+
+### 资料库改为同窗口导航
+
+用户反馈「为什么要在新窗口创建界面」。原因是旧资料库页原为独立页面，历史入口用 `target="_blank"` 打开；本次已接入共享外壳与同一项目上下文，继续新开窗口会割裂阶段导航。已把顶栏「资料库」、剧本页「项目资料」和右栏「检索资料与提问」改为当前窗口跳转，页面地址与深链接 `/static/data.html?project=…` 保持不变。`tests/data-workbench.cjs` 相应改为同窗口断言并复跑：pgvector 临时库下 **1 passed**；`studio-ui` 14/14 通过。浏览器实测点击「资料库」无新开页面，URL 变为同源数据页。
