@@ -132,6 +132,7 @@ window.Frameow = (function () {
 
   function attachPopover(trigger, popover, options) {
     options = options || {};
+    var resizeObserver = null;
     function place() {
       // 独立页面顶栏是 sticky，滚动后 absolute 弹层会跑到视口外；统一改用 fixed 按触发器定位。
       var rect = trigger.getBoundingClientRect();
@@ -141,6 +142,15 @@ window.Frameow = (function () {
       popover.style.left = 'auto';
       popover.style.maxHeight = Math.max(180, innerHeight - rect.bottom - 24) + 'px';
       popover.style.overflow = 'auto';
+      popover.style.overscrollBehavior = 'contain';
+      // 下方空间不足时翻到触发器上方，避免菜单被视口裁掉。
+      window.requestAnimationFrame(function () {
+        if (popover.dataset.open !== 'true') return;
+        var height = popover.offsetHeight;
+        if (rect.bottom + 6 + height > innerHeight - 8 && rect.top > height + 12) {
+          popover.style.top = Math.max(8, Math.round(rect.top - height - 6)) + 'px';
+        }
+      });
     }
     function close() {
       trigger.setAttribute('aria-expanded', 'false');
@@ -149,6 +159,7 @@ window.Frameow = (function () {
       document.removeEventListener('keydown', onKey, true);
       window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', place);
+      if (resizeObserver) { resizeObserver.disconnect(); resizeObserver = null; }
       if (options.onClose) options.onClose();
     }
     function open() {
@@ -164,6 +175,10 @@ window.Frameow = (function () {
       document.addEventListener('keydown', onKey, true);
       window.addEventListener('scroll', onScroll, true);
       window.addEventListener('resize', place);
+      if (typeof ResizeObserver === 'function') {
+        resizeObserver = new ResizeObserver(function () { if (popover.dataset.open === 'true') place(); });
+        resizeObserver.observe(trigger);
+      }
       if (options.onOpen) options.onOpen();
     }
     function onOutside(event) {
@@ -171,8 +186,9 @@ window.Frameow = (function () {
     }
     function onKey(event) { if (event.key === 'Escape') { event.preventDefault(); close(); trigger.focus(); } }
     function onScroll(event) {
+      // 内部滚动或页面滚动都只跟随触发器重新定位，不打断用户正在展开的菜单。
       if (popover.contains(event.target)) return;
-      close();
+      place();
     }
     trigger.addEventListener('click', function (event) {
       event.preventDefault();

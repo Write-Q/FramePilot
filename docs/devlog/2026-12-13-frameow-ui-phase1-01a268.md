@@ -59,3 +59,12 @@
 - 复核清理：移除探针文件；`Lucide-LICENSE.txt` 随图标带入 `app/static/brand/`；未引用的品牌合成图不纳入；助手空态使用 `portrait.png`，避免资产闲置。
 
 最终验证：`scripts.test_local` 全量 **566 passed / 5 skipped**（12–13 分钟，本机可抛弃 PostgreSQL + 模型替身 + Chromium；含 writer/storyboard/editing 真实浏览器流程）；`node --test tests/studio-ui.test.cjs` 14/14；`node --test tests/editing-ux.test.cjs` 12/12；独立审查浏览器回归 29/29。未验证：真实模型质量与计费、真实媒体导出效果（另有既有脚本覆盖但本轮未用真实供应商）、Firefox/Safari（`color-mix()` 与 `:has()` 依赖 Chromium 现代版本）。
+
+## 验收后用户反馈修复（顶栏稳定与项目下拉）
+
+用户试用时反馈「头部导航栏乱跳、导航栏左侧项目下拉展开不完整」，复现并修复：
+
+- **导航栏乱跳**：项目 chip 宽度原为内容自适应（初始 96px，上下文绑定后变成 230px），把居中的阶段导航从 x≈412 推到 x≈501，PerformanceObserver 捕获到一次布局偏移。改为固定 210px 宽（窄屏 112px、平板断点隐藏），标签用省略号截断。修复后 0–1800ms 采样导航 x 恒为 488，LayoutShift 记录为空。
+- **项目下拉展开不完整/被打断**：弹层此前在任意 scroll（包括助手消息自动滚动、工作区滚动）时直接关闭，并且固定在打开瞬间的位置。改为滚动时跟随触发器重新定位、不关闭；下方空间不足时自动翻到上方；打开时按触发器包围盒定位并限制最大高度。实测打开后滚动工作区仍保持 `data-open=true`，高度 286px 完整可见；短视口（500/600px 高）也不裁切。
+- **主导航胶囊宽度**：核对 writer/board/editing 三页，四个胶囊宽度与位置完全一致（93.5/80/93.5/80，x 不动），排除切换页面时的跳动。
+- 回归：`node --test tests/studio-ui.test.cjs tests/editing-ux.test.cjs` → **26/26 passed**。证据截图 `docs/qa/frameow-ui-phase1/final/13-topbar-stable-popover.png`。

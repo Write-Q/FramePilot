@@ -150,6 +150,18 @@ node --test --experimental-test-isolation=none tests\editing-ux.test.cjs
 | 互动故事左栏开局卡 flex 压缩后裁掉勾选框与提交按钮 | 独立 QA 1440×900 复现 | `.game-rail>*{flex:0 0 auto}` 让详情卡按内容展开、侧栏滚动 | `final/10-play-clip-check.png`，提交按钮可见可点 |
 | 剧本页右栏 `h2` 标题文字为空（class 被误传成「核对依据」） | 独立 QA `focused-checks.json` 抓取 `.writer-side h2` | `studio-adapter.js` 改为 `el('h2','','核对依据')` | `final/11-writer-evidence-title.png`，实测 `textContent="核对依据"` 且可见 |
 
+### 4.7 用户试用反馈修复（验收后）
+
+用户试用时反馈「头部导航栏乱跳、导航栏左侧项目下拉展开不完整」，已在最终提交前修复：
+
+| 现象 | 根因 | 修复 | 验证 |
+| --- | --- | --- | --- |
+| 阶段导航在加载时整体向右跳 | 项目 chip 宽度随标签内容从 96px 变为 230px，居中导航被推动约 89px | chip 固定 210px 宽（≤767 为 112px，平板断点隐藏），标签省略号截断 | PerformanceObserver 0–1800ms 无 layout-shift，导航 x 恒为 488；`final/13-topbar-stable-popover.png` |
+| 项目下拉展开被打断/只打开一部分 | 弹层在任意 scroll（包括助手消息自动滚动）时立即关闭，且固定在打开瞬间位置 | 滚动时跟随触发器重新定位不关闭；空间不足自动上翻；按触发器包围盒计算位置与最大高度 | 打开后滚动工作区仍 `data-open=true` 且 286px 完整可见；500/600px 短视口不裁切 |
+| 切换页面时导航胶囊位移 | 逐页核对胶囊宽度/位置 | 四页宽度与位置一致（93.5/80/93.5/80，x 不变） | 实测记录 |
+
+回归：`node --test tests/studio-ui.test.cjs tests/editing-ux.test.cjs` → **26/26 passed**。
+
 其余页面与修复前截图不受影响。
 
 ## 5　风险与已知问题
