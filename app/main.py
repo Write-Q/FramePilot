@@ -63,6 +63,14 @@ def create_app(*, database_url=None, provider=None, storyboard_provider=None, re
     def editing_page():
         return FileResponse(static / 'editing.html')
 
+    @app.get('/settings', include_in_schema=False)
+    def settings_page():
+        return FileResponse(static / 'settings.html')
+
+    @app.get('/tasks', include_in_schema=False)
+    def tasks_page():
+        return FileResponse(static / 'tasks.html')
+
     @app.get('/docs', include_in_schema=False)
     def docs():
         return get_swagger_ui_html(openapi_url='/openapi.json', title=app.title,

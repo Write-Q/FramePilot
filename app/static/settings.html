@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模型设置 · 帧喵 Frameow</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="/static/brand/frameow-app.svg" type="image/svg+xml">
+<script src="/static/frameow/boot.js"></script>
+<link rel="stylesheet" href="/static/settings.css">
+<link rel="stylesheet" href="/static/frameow/frameow.css">
+<script defer src="/static/frameow/frameow.js"></script>
+<script defer src="/static/settings.js"></script>
+</head>
+<body class="settings-page">
+<a class="skip-link" href="#settings-main">跳到模型配置</a>
+<main id="settings-main" class="settings-main" tabindex="-1">
+<header class="page-head">
+  <div class="page-head-copy">
+    <a class="back-link" href="/"><span aria-hidden="true">←</span> 返回项目</a>
+    <p class="fw-eyebrow">SETTINGS / 模型设置</p>
+    <h1>模型设置</h1>
+    <p class="page-lede">按职责分别保存模型接口配置。保存只写入配置版本和密钥环境变量名：不调用模型、不发起生成，也不做连通性测试，真实服务能力仍未验证。</p>
+  </div>
+  <div class="scope-box" aria-label="配置作用范围">
+    <span class="fw-eyebrow">作用范围</span>
+    <strong>本机全部项目</strong>
+    <p class="scope-note">接口按配置身份全局生效，不按项目区分。</p>
+    <p id="scope-project" class="scope-project" hidden></p>
+  </div>
+</header>
+<p id="global-notice" class="page-notice" role="status" aria-live="polite" hidden></p>
+<div class="settings-grid">
+  <aside class="roles-card fw-card" aria-labelledby="roles-heading">
+    <h2 id="roles-heading" class="fw-eyebrow roles-eyebrow">ROLES / 职责</h2>
+    <nav id="roles-nav" class="roles-nav" aria-label="按职责选择模型配置">
+      <section class="role-group">
+        <h3 class="role-group-title">资料</h3>
+        <a class="role-link" data-purpose="data_route" href="?role=data_route"><span class="role-name">检索决策</span><span class="role-count" data-count hidden></span><span class="role-arrow" aria-hidden="true">›</span></a>
+        <a class="role-link" data-purpose="data_answer" href="?role=data_answer"><span class="role-name">资料问答</span><span class="role-count" data-count hidden></span><span class="role-arrow" aria-hidden="true">›</span></a>
+      </section>
+      <section class="role-group">
+        <h3 class="role-group-title">文本</h3>
+        <a class="role-link" data-purpose="text" href="?role=text"><span class="role-name">编剧 / 分镜文本</span><span class="role-count" data-count hidden></span><span class="role-arrow" aria-hidden="true">›</span></a>
+        <a class="role-link" data-purpose="review" href="?role=review"><span class="role-name">文字审核</span><span class="role-count" data-count hidden></span><span class="role-arrow" aria-hidden="true">›</span></a>
+      </section>
+      <section class="role-group">
+        <h3 class="role-group-title">画面</h3>
+        <a class="role-link" data-purpose="image" href="?role=image"><span class="role-name">静态帧生成</span><span class="role-count" data-count hidden></span><span class="role-arrow" aria-hidden="true">›</span></a>
+        <a class="role-link" data-purpose="video" href="?role=video"><span class="role-name">视频生成</span><span class="role-count" data-count hidden></span><span class="role-arrow" aria-hidden="true">›</span></a>
+      </section>
+      <section class="role-group">
+        <h3 class="role-group-title">语音</h3>
+        <a class="role-link" data-purpose="asr" href="?role=asr"><span class="role-name">语音识别</span><span class="role-count" data-count hidden></span><span class="role-arrow" aria-hidden="true">›</span></a>
+        <a class="role-link" data-purpose="tts" href="?role=tts"><span class="role-name">语音合成</span><span class="role-count" data-count hidden></span><span class="role-arrow" aria-hidden="true">›</span></a>
+      </section>
+    </nav>
+    <p class="roles-footnote">同一职责可保存多个命名配置。需要修改已有配置时，请保存为它的新版本，不要新建同名配置。</p>
+  </aside>
+
+  <section class="config-card fw-card" aria-labelledby="role-title">
+    <header class="config-head">
+      <div class="config-head-copy">
+        <p class="fw-eyebrow" id="role-eyebrow">ROLE / 配置职责</p>
+        <h2 id="role-title">模型配置</h2>
+        <p id="role-desc" class="role-desc">正在读取职责说明…</p>
+      </div>
+      <div class="config-head-meta">
+        <span id="role-kind" class="fw-chip" hidden></span>
+        <span id="role-count-badge" class="fw-chip fw-chip--ref" hidden></span>
+      </div>
+    </header>
+    <p id="role-note" class="role-note"></p>
+
+    <section class="profiles-section" aria-labelledby="profiles-heading">
+      <div class="section-line">
+        <h2 id="profiles-heading" class="section-title">已保存配置</h2>
+        <button id="refresh-profiles" class="text-button" type="button">刷新</button>
+      </div>
+      <p id="profiles-state" class="profiles-state hint" role="status">正在读取模型配置…</p>
+      <div id="profiles-list" class="profiles-list"></div>
+    </section>
+
+    <hr class="fw-divider">
+
+    <section class="editor-section" aria-labelledby="editor-heading">
+      <div class="section-line">
+        <h2 id="editor-heading" class="section-title">新建配置版本</h2>
+        <button id="cancel-edit" class="text-button" type="button" hidden>取消编辑</button>
+      </div>
+      <p id="editor-mode" class="editor-mode">为当前职责创建一份新的命名配置。</p>
+      <form id="config-form" class="config-form" novalidate>
+        <div class="field-row">
+          <div class="field">
+            <label for="config-name">配置名称</label>
+            <input id="config-name" name="name" type="text" required maxlength="100" autocomplete="off" placeholder="例如：分镜主模型">
+          </div>
+          <div class="field">
+            <label for="config-purpose">用途</label>
+            <input id="config-purpose" type="text" readonly aria-readonly="true" tabindex="-1">
+            <p class="field-hint">用途由左侧职责决定，保存后不能变更。</p>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="config-adapter">适配器</label>
+            <select id="config-adapter" name="adapter" required></select>
+            <p id="adapter-desc" class="field-hint"></p>
+          </div>
+          <div class="field">
+            <label for="config-timeout">超时（秒）</label>
+            <input id="config-timeout" name="timeout_seconds" type="number" min="1" max="600" step="1" value="90" required>
+            <p class="field-hint">1–600 秒，仅作用于该配置发起的外部请求。</p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="config-url">API 基础地址</label>
+          <input id="config-url" name="base_url" type="url" required maxlength="1000" autocomplete="off" spellcheck="false" placeholder="https://your-gateway.example/v1">
+          <p class="field-hint">须为 HTTP(S) 地址，可带路径；不接受账号、密码、查询参数或片段。</p>
+        </div>
+
+        <div class="field">
+          <label for="config-model">模型名称</label>
+          <input id="config-model" name="model" type="text" required maxlength="200" autocomplete="off" spellcheck="false" placeholder="例如：deepseek-chat">
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="config-env">密钥环境变量名</label>
+            <input id="config-env" name="api_key_env" type="text" maxlength="128" autocomplete="off" spellcheck="false" pattern="^([A-Za-z_][A-Za-z0-9_]{0,127})?$" placeholder="例如：DEEPSEEK_API_KEY">
+            <p class="field-hint">只填写本机 .env 中的变量名；留空表示无需密钥。绝不要把真实密钥粘贴到本页。</p>
+          </div>
+          <div class="field" id="protocol-field">
+            <label for="config-protocol">思考接口规则</label>
+            <select id="config-protocol" name="reasoning_protocol">
+              <option value="none">通用兼容 · 使用服务默认</option>
+              <option value="effort">兼容思考参数 · 需模型支持</option>
+              <option value="deepseek">DeepSeek · 思考接口</option>
+            </select>
+            <p id="protocol-hint" class="field-hint">规则只是配置声明，不代表模型能力已验证。</p>
+          </div>
+        </div>
+
+        <fieldset id="reasoning-field" class="reasoning-field" hidden>
+          <legend>思考档位（可多选）</legend>
+          <p class="field-hint">不勾选表示使用该规则默认支持的档位；勾选后只允许使用这些档位。</p>
+          <div id="reasoning-options" class="check-grid"></div>
+        </fieldset>
+
+        <label id="capability-line" class="check-line" hidden>
+          <input id="config-first-frame" type="checkbox">
+          <span>声明支持首帧输入（视频执行需要，未验证真实能力）</span>
+        </label>
+
+        <div id="form-message" class="form-message" role="alert" hidden></div>
+        <p id="form-notice" class="form-notice" role="status" aria-live="polite"></p>
+        <div class="form-actions">
+          <button id="save-config" class="btn" type="submit">保存配置</button>
+          <button id="reset-form" class="btn secondary" type="button">重置表单</button>
+        </div>
+        <p class="form-footnote">保存不会调用模型，也不会发起任何生成或测试请求；页面不会显示密钥内容，只显示环境变量名。</p>
+      </form>
+    </section>
+  </section>
+</div>
+<footer class="page-foot">
+  <p>模型配置保存为不可变的版本记录；后续生成任务会固定使用发起时的配置版本。</p>
+  <p>页面只调用 <code>/api/production/model-profiles</code> 与 <code>/api/production/adapters</code> 两个配置接口：保存配置不会发起模型调用、生成或测试请求。</p>
+</footer>
+<p class="noscript">需要启用 JavaScript 才能读取与保存模型配置；职责说明仍可阅读。</p>
+</main>
+</body>
+</html>

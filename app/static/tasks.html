@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目任务 · 帧喵 Frameow</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="/static/brand/frameow-app.svg" type="image/svg+xml">
+<script src="/static/frameow/boot.js"></script>
+<link rel="stylesheet" href="/static/tasks.css">
+<link rel="stylesheet" href="/static/frameow/frameow.css">
+<script defer src="/static/frameow/frameow.js"></script>
+<script defer src="/static/tasks.js"></script>
+</head>
+<body class="tasks-page">
+<a class="skip-link" href="#tasks-main">跳到任务列表</a>
+<main id="tasks-main" class="tasks-main" tabindex="-1">
+<header class="page-head">
+  <div class="page-head-copy">
+    <p class="fw-eyebrow">PROJECT / 任务</p>
+    <h1>项目任务</h1>
+    <p class="page-lede">汇总当前项目已有的只读运行记录：分镜规划、静态帧生成、视频生成、成片导出与语义审核。这里只查询现有记录，不提交任务、不取消、也不批量重试。</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn secondary" href="/settings">按职责配置模型</a>
+    <button id="refresh-tasks" class="btn" type="button">刷新状态</button>
+  </div>
+</header>
+
+<section id="project-bar" class="project-bar fw-card" aria-label="当前项目" hidden>
+  <div class="project-bar-copy">
+    <p class="fw-eyebrow">当前项目</p>
+    <strong id="project-label">—</strong>
+    <p id="project-id" class="project-id mono"></p>
+  </div>
+  <div class="project-bar-actions">
+    <a id="open-storyboard" class="btn secondary" href="/storyboard">打开创作板</a>
+    <form id="switch-form" class="project-form">
+      <label class="fw-sr-only" for="switch-input">切换项目编号</label>
+      <input id="switch-input" placeholder="输入项目编号" autocomplete="off" spellcheck="false">
+      <button type="submit" class="btn secondary">切换</button>
+    </form>
+  </div>
+  <p id="switch-error" class="project-switch-error" role="alert" hidden></p>
+</section>
+
+<section id="no-project" class="empty-card fw-card" hidden>
+  <img class="empty-icon" src="/static/brand/icons/tasks.svg" alt="" width="40" height="40" aria-hidden="true">
+  <h2>先打开一个项目</h2>
+  <p class="empty-lede">任务中心按项目读取真实运行记录。可以从顶栏切换项目，或输入项目编号打开。</p>
+  <form id="open-form" class="open-form">
+    <label for="open-input">项目编号</label>
+    <div class="form-row">
+      <input id="open-input" placeholder="例如：1f0a4c9e…" autocomplete="off" spellcheck="false" required>
+      <button class="btn" type="submit">打开任务</button>
+    </div>
+  </form>
+  <p id="open-error" class="open-error" role="alert" hidden></p>
+  <div id="recent-projects" class="recent-projects"></div>
+  <p class="empty-foot">还没有项目？<a href="/">从剧本页新建故事</a>，或从 <a href="/storyboard">创作板</a> 载入项目。</p>
+</section>
+
+<section id="tasks-panel" class="tasks-panel fw-card" aria-labelledby="tasks-heading" hidden>
+  <h2 id="tasks-heading" class="fw-sr-only">任务列表</h2>
+  <div class="tasks-toolbar">
+    <div id="status-tabs" class="status-tabs" role="group" aria-label="按状态筛选任务">
+      <button type="button" data-filter="all" aria-pressed="true">全部<span class="tab-count" data-count="all">0</span></button>
+      <button type="button" data-filter="needs" aria-pressed="false" title="失败、结果未知、已取消，或已完成但等待选片/验收">需处理<span class="tab-count" data-count="needs">0</span></button>
+      <button type="button" data-filter="active" aria-pressed="false">进行中<span class="tab-count" data-count="active">0</span></button>
+      <button type="button" data-filter="done" aria-pressed="false">已完成<span class="tab-count" data-count="done">0</span></button>
+    </div>
+    <p id="task-summary" class="task-summary" role="status" aria-live="polite">正在读取任务…</p>
+  </div>
+  <div id="tasks-error" class="inline-error" role="alert" hidden></div>
+  <div id="module-status" class="module-status" aria-label="数据来源状态" hidden></div>
+  <div class="task-table-head" aria-hidden="true">
+    <span>任务</span><span>状态</span><span>职责</span><span>对象</span><span>更新时间</span><span>下一步</span>
+  </div>
+  <div id="task-list" class="task-list" role="list"></div>
+  <p id="tasks-empty" class="tasks-empty" hidden></p>
+</section>
+
+<footer class="page-foot">
+  <p><strong>只读查询：</strong>本页只调用现有 GET 接口读取运行记录，不提供取消或批量重试，也不会提交任何生成任务。</p>
+  <p>失败、结果未知或已取消的任务，请先回到原任务核对是否已生成或已扣费，再决定是否重试，避免重复计费。</p>
+</footer>
+<p class="noscript">需要启用 JavaScript 才能读取任务记录；页面说明与空态仍可阅读。</p>
+</main>
+</body>
+</html>

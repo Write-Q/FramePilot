@@ -4,6 +4,12 @@
 协作创作、自由编剧、十维概括、审核建议、人工确认和版本追溯已接通。
 已实现分镜、图片/视频持久化任务与本地后期成片；新增[火山方舟 Seedream / Seedance 接入](docs/volcengine-ark.md)，已通过模拟联调，真实模型效果待配置密钥后验证。已接入项目资料问答与创作依据，多用户认证尚未实现。
 
+## 帧喵 Frameow 界面（2026-12 升级）
+
+工作台采用「帧知喵见 / 帧喵 / Frameow」品牌与六套外观主题：剧本 `/`、创作板 `/storyboard`、资料库 `/static/data.html?project=…`、剪辑 `/editing`、互动故事 `/play`，以及本次新增的模型设置 `/settings` 与项目任务 `/tasks?project=…`。顶栏提供项目切换、阶段导航、指令面板（Ctrl / ⌘ K）、主题和设置入口；首次冷启动播放可跳过的品牌开屏，深链接、刷新与减少动态效果直接进入。主题选择保存在本机 `framepilot:frameow:theme`。
+
+设计与文案依据见 [`docs/design/2026-12-13-frameow-ui-kit-01a268`](docs/design/2026-12-13-frameow-ui-kit-01a268/README.md)，实施边界与暂缓项见[实施说明](docs/design/2026-12-13-frameow-implementation-01a268.md)。界面资产（Logo、图标、开屏视频、探头猫）位于 `app/static/brand/`，共享主题与外壳位于 `app/static/frameow/`。暂缓项：项目首页全局项目列表、创作板自由连线/缩放、A/B 同步播放、移动端完整时间线编辑，均因缺少服务端数据模型或接口而保留原入口。
+
 ## DataAgent 与 VideoAgent 整合首版
 
 本机运行 `python -m scripts.start_data`，打开 [整合工作台](http://127.0.0.1:8011)。它使用独立的 PostgreSQL + pgvector 数据卷，不切换原有业务库。首次配置、模型角色和独立队列启动见[整合使用说明](docs/data-video-v1.md)。
