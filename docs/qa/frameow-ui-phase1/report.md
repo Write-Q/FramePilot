@@ -175,5 +175,5 @@ node --test --experimental-test-isolation=none tests\editing-ux.test.cjs
 ## 7　归档状态
 
 - 改动文件与截图目录如第 2、3 节；阶段足迹：`docs/devlog/2026-12-13-frameow-ui-phase1…phase5-01a268.md`。
-- 提交：已按阶段提交并推送 `codex/database-foundation`（最终 SHA 见 GitHub 与本轮交付说明）。全量测试结果为修复后复跑，未把整合前结果当作最终结果。
+- 提交：已按阶段提交并推送 `codex/database-foundation`（`303b8c1` 共享层/剧本 → `abb3532` 资料库 → `9b09f0e` 创作板 → `f00c20a` 剪辑/互动故事 → `eabb84f` 设置/任务 → `c37964c` 审查修复 → `1b119fb` 验收归档；报告内最后一次小修以最终提交为准）。全量测试结果为修复后复跑，未把整合前结果当作最终结果。
 - 本报告与阶段 2–5 足迹由文档整理者在整合验收阶段编写，内容区分「已验证 / 仅静态检查 / 未验证」，未把模拟或未触发的结果写成已验证。
