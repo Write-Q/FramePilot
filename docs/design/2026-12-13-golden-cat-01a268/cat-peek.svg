@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 128" width="320" height="256" role="img" aria-label="趴在边缘的小猫">
+<ellipse cx="80" cy="101" rx="62" ry="4" fill="#142353" opacity=".12"/>
+<path d="M25 61C24 46 23 19 31 14Q36 11 62 33L53 53Z" fill="#27304a" stroke="#1b2235" stroke-width="4" stroke-linejoin="round" class="kear"/>
+<path d="M135 61C136 46 137 19 129 14Q124 11 98 33L107 53Z" fill="#27304a" stroke="#1b2235" stroke-width="4" stroke-linejoin="round"/>
+<path d="M33 47Q31 34 34 23L51 38ZM127 47Q129 34 126 23L109 38Z" fill="#ff998b"/>
+<path d="M23 75C23 43 45 30 80 30S137 43 137 75Q137 104 80 104T23 75" fill="#27304a" stroke="#1b2235" stroke-width="4"/>
+<path d="M57 98C42 85 68 83 75 57Q80 40 85 57C92 83 118 85 103 98Q80 106 57 98" fill="#fff9f0"/>
+<g class="keyes"><ellipse cx="54" cy="70" rx="9" ry="10.3" fill="#ffc66d"/><ellipse cx="55" cy="70.6" rx="5.3" ry="8.5" fill="#121929"/><circle cx="53" cy="66" r="2.3" fill="#fff"/><ellipse cx="106" cy="70" rx="9" ry="10.3" fill="#ffc66d"/><ellipse cx="107" cy="70.6" rx="5.3" ry="8.5" fill="#121929"/><circle cx="105" cy="66" r="2.3" fill="#fff"/></g>
+<path d="M75 79Q80 76 85 79L80 84Z" fill="#59434a"/>
+<path d="M80 83v2m-8 1q4 5 8-1q4 6 8 1" stroke="#473439" fill="none" stroke-width="2" stroke-linecap="round"/>
+<g stroke="#1b2235" stroke-width="3" fill="none" stroke-linecap="round"><path d="M30 79L13 76M30 85L14 89M130 79L147 76M130 85L146 89"/></g>
+<path d="M71 34L74 41M82 34V42M92 35L89 41" stroke="#485573" stroke-width="3" stroke-linecap="round"/>
+<g transform="translate(43 101)"><path d="M-13 1Q-13 -10 0 -10Q13 -10 13 1V6C13 17 -13 17 -13 6Z" fill="#fff9f0" stroke="#1b2235" stroke-width="3"/><path d="M-4 12v-5M4 12v-5" stroke="#a49794" stroke-width="2" stroke-linecap="round"/></g><g transform="translate(117 101)"><path d="M-13 1Q-13 -10 0 -10Q13 -10 13 1V6C13 17 -13 17 -13 6Z" fill="#fff9f0" stroke="#1b2235" stroke-width="3"/><path d="M-4 12v-5M4 12v-5" stroke="#a49794" stroke-width="2" stroke-linecap="round"/></g>
+</svg>
