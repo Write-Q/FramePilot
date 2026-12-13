@@ -1,0 +1,179 @@
+# 帧喵 Frameow UI 升级 · 阶段验收报告
+
+日期：2026-12-13　｜　分支：`codex/database-foundation`　｜　短标识：01a268
+依据：[DEEPSEEK.md](../../design/2026-12-13-frameow-ui-kit-01a268/DEEPSEEK.md)、[README.md](../../design/2026-12-13-frameow-ui-kit-01a268/README.md)、[实施契约](../../design/2026-12-13-frameow-implementation-01a268.md)
+
+本报告记录本轮界面升级的交付范围、页面与截图索引、真实跑过的验证、未验证项与回退方式。**未触发真实模型、付费生成、真实媒体导出**；演示数据使用真实 HTTP + 真实 PostgreSQL + 确定性模型替身。
+
+## 1　交付范围
+
+按交接包分阶段落地，保留现有 FastAPI、静态前端、PostgreSQL/pgvector、数据库结构、模型职责、API 与业务流程：
+
+| 阶段 | 范围 | 状态 |
+| --- | --- | --- |
+| 1 | 品牌资产、共享设计层（六主题/开屏/顶栏/指令面板/探头猫）、共享外壳、剧本页三栏 | 完成 |
+| 2 | 资料库页（三栏、原文抽屉、真实状态） | 完成 |
+| 3 | 创作板/分镜页（画布观感、镜头卡、对比卡、浮动工具条、探头猫） | 完成（自由连线/平移缩放暂缓） |
+| 4 | 剪辑页（素材/预览/时间线观感/确认）与互动故事页沉浸式两栏 | 完成（真实媒体渲染未触发） |
+| 5 | 模型设置页、项目任务页、窄屏/键盘/减少动态效果、全局回归 | 完成 |
+
+未交付/暂缓（交接包允许调整，均已保留原入口）：项目首页的全局项目枚举/收藏/搜索（无服务端接口）、创作板自由连线与画布平移缩放（无数据模型）、审片 A/B 同步播放（无可靠关联数据）、移动端完整时间线编辑。
+
+## 2　页面清单与实现文件
+
+| 页面 | 入口 | 主要文件 |
+| --- | --- | --- |
+| 剧本 | `/`、`/?project=` | `index.html`、`workbench.js`、`workbench.css`、`frameow-writer.css` |
+| 资料库 | `/static/data.html?project=` | `data.html`、`frameow-data.css`、`frameow-data.js` |
+| 创作板/分镜 | `/storyboard?project=&board=` | `storyboard.html`、`storyboard.css`、`storyboard-monitor.css`、`frameow-storyboard.css`、`frameow-storyboard.js` |
+| 剪辑 | `/editing?project=&board=` | `editing.html`、`editing.css`、`editing.js`、`frameow-editing.css` |
+| 互动故事 | `/play` | `game.html`、`game.css`、`game.js`、`frameow-game.css`、`frameow-game.js` |
+| 模型设置 | `/settings?project=`（新增） | `settings.html`、`settings.css`、`settings.js` |
+| 项目任务 | `/tasks?project=`（新增） | `tasks.html`、`tasks.css`、`tasks.js` |
+| 共享层 | 全部页面 | `studio-ui.css/js`、`studio-adapter.js`、`frameow/boot.js`、`frameow/frameow.css`、`frameow/frameow.js`、`brand/**` |
+
+后端仅 `app/main.py` 增加 `/settings`、`/tasks` 两个静态页面路由；未改数据库、模型职责、API 字段与存储键。品牌资产按交接包原样放入 `app/static/brand/`（Logo、12 个线性图标、探头猫、头像、开屏浅/深/短版）。
+
+## 3　截图索引
+
+目录：`docs/qa/frameow-ui-phase1/`
+
+**A. 真实业务服务（真实 PostgreSQL，本机已有项目）— `real/`**
+
+> 说明：`real/` 与 `demo/` 在修复「剧本页右栏依据面板挂载」缺陷之前采集；修复后的右栏依据面板以 `final/07-writer-pins-side.png` 为准，其余页面不受该缺陷影响。为控制仓库体积，`real/` 仅保留关键页面，未保留的旧采集以 `report.json` 记录为准。
+
+| 文件 | 内容 |
+| --- | --- |
+| `02-writer-direct.png` | 原稿直接制作项目 `cb9e2d2f…` |
+| `03-writer-empty.png` | `/` 空态 |
+| `05-command-palette.png` | Ctrl/⌘+K 指令面板 |
+| `06-writer-mobile.png` | 390×844 工作区 |
+| `10-theme-{sky,night}.png` | 浅色 / 深色主题抽查（其余四主题见 `demo/04-board-night.png` 与浏览器回归） |
+| `20-data-real.png` / `21-data-reader.png` / `22-data-mobile.png` | 集成资料服务的真实 3 份资料：检索结果 / 原文抽屉 / 390 单栏 |
+| `50-splash-light.png` / `51-splash-dark.png` | 开屏浅色/深色完整版（强制 `?splash=1`） |
+| `report.json` | 上述截图的主题、`overflowX`、控制台错误与关键 DOM 状态；`errors: []` |
+
+**B. 演示服务（真实 HTTP + 真实 PostgreSQL + 确定性模型替身，无付费调用）— `demo/`**
+
+| 文件 | 内容 |
+| --- | --- |
+| `01-board-desktop.png` | 创作板：3 个真实镜头卡、选中态、探头猫、浮动工具条、监看空态 |
+| `02-board-review.png` | 文字审核视图 |
+| `03-board-mobile.png` / `09-board-tablet.png` | 390 / 1024 |
+| `04-board-night.png` | 夜间主题 |
+| `05-editing-desktop.png` | 剪辑：三栏 + 时间线轨道（视频/字幕/音乐三轨）+ 确认栏 |
+| `06-tasks-desktop.png` | 任务页：真实聚合 1 条已完成分镜任务，其余模块「暂无可用记录」 |
+| `07-settings-desktop.png` | 设置页：职责导航 + 真实配置空态 + 新建表单 |
+| `08-writer-demo.png` | 演示项目的剧本页 |
+| `report.json` | 9 个页面 `errors: []`、`overflowX=false`，创作板 3 镜 |
+
+**C. 修复后补充采集 — `final/`**
+
+| 文件 | 内容 |
+| --- | --- |
+| `07-writer-pins-side.png` | 修复后剧本页：右栏正确挂载「项目资料 / 创作依据 / 项目编号」，探头猫在依据卡上沿；集成资料服务真实 pin |
+| `02-theme-popover.png` / `03-project-popover.png` | 修复后主题面板 / 项目切换弹层 |
+| `05-play-topbar.png` / `06-editing-mobile.png` | 互动故事顶栏 / 剪辑页 390 宽 |
+| `08-tablet-topbar.png` / `09-settings-scrolled-popover.png` | 768 平板顶栏紧凑导航 / 独立页滚动后主题弹层仍可见 |
+| `10-play-clip-check.png` | 互动故事左栏开局卡修复后完整显示到「确认背景，进入故事」 |
+| `report-review-fixes.json` | 审查后修复项的开屏会话、平板导航、滚动弹层、资料库项目切换实测值 |
+| `report-interactions.json` | 上述交互采集的结果记录 |
+
+**E. 独立 QA 浏览器回归 — `agent-qa/`**：跨 1440/1024/768/390/320 与六主题的逐页截图与 `summary.json`（含静态文件 MD5 快照）；仅保留摘要与代表截图，完整采集脚本与首轮记录在本机 `.runtime`/忽略目录，不入库。
+
+**D. 测试运行产物（未提交，在忽略目录）**：`.runtime/storyboard-qa/`、`.runtime/storyboard-review-qa/`、`.runtime/storyboard-media-qa/`、`.runtime/ark-browser/`、`browser-artifacts/`（pytest 浏览器用例截图）。
+
+## 4　测试与验证
+
+### 4.1 全量回归（Python + PostgreSQL 临时库）
+
+命令（在已启动 Docker PostgreSQL、`TEST_DATABASE_URL` 指向本机库、Node/Playwright 可用时）：
+
+```powershell
+$env:TEST_DATABASE_URL = <本机 TEST_DATABASE_URL>
+$env:NODE_PATH = <playwright node_modules>
+$env:FRAMEPILOT_CHROME = <Chromium 内核浏览器路径>
+.\.venv\Scripts\python.exe -m scripts.test_local
+```
+
+本轮执行环境：Docker `framepilot-db-1`（PostgreSQL 17，127.0.0.1:5433），Playwright 1.55 + 系统 Edge，模型全部走测试替身。
+
+- `pytest --collect-only`：571 项收集成功（收集本身无数据库写入）。
+- 最终整合全量运行记录：**566 passed / 5 skipped**（共 571 项收集；跑完于审查修复之后，耗时 10 分 41 秒；5 项为既有环境/条件跳过）。
+- 该轮包含 pytest 包装调用的 Node 浏览器回归：`tests/data-workbench.cjs`（资料库）、`writer-ux.test.cjs`（剧本）、`storyboard-ux.test.cjs` + `storyboard-review-ux.test.cjs`（分镜）、`storyboard-media-integration.test.cjs`（媒体）、`ark-workbench.test.cjs`（视频面板）等。
+- 审查与修复期间先后两次全量运行均为 566 passed / 5 skipped；最近一次在全部修复落地后执行，作为最终数字。
+
+### 4.2 Node 浏览器测试（共享外壳与编辑页）
+
+```powershell
+node --test tests\studio-ui.test.cjs
+node --test --experimental-test-isolation=none tests\editing-ux.test.cjs
+```
+
+- 本轮合并运行（`--experimental-test-isolation=none`）：**26 tests / 26 passed / 0 failed / 0 skipped**。
+  - `studio-ui.test.cjs`：14 条共享外壳行为（分栏/宽度记忆/收起恢复/模型固定版本/未知结果重试/跨项目会话/中文输入法/长草稿/320 窄屏/引用选区等）全部通过。
+  - `editing-ux.test.cjs`：12 条剪辑流程（选片排序/原声默认/字幕音轨/不可变保存、批次粗剪、来源过期与版本冲突、导出幂等恢复、验收分离、非法裁切不提交、本地视频上传与恢复、历史只读）全部通过。测试文件改动仅为适配共享外壳 + 真实 DOM 选择器，业务断言未放宽。
+
+### 4.3 开屏/主题/减少动态效果（浏览器脚本核查）
+
+`frameow-boot-check.cjs`（未提交）实测结果：首次访问播放 `frameow-light.mp4`，深色主题播放 `frameow-dark.mp4`；Esc 跳过并写入会话标记；深链接带 `?project` 直接进入；主题选择持久化到 `framepilot:frameow:theme`；`prefers-reduced-motion` 下不出现开屏（修正后复测）；跟随系统时无本地存储键。
+
+### 4.4 演示与真实数据说明
+
+- 业务库 13 个历史项目：剧本页真实验证；分镜/媒体/视频/导出记录为空，故分镜与剪辑的「有数据」截图来自演示服务。
+- 演示服务的数据库为真实 PostgreSQL 临时库，剧本、分镜、模型配置、任务均由真实 HTTP API 写入；模型层注入测试替身（`FakeModel`、`Planner`、`Reviewer`），**没有调用真实模型或产生费用**。
+- 资料库截图使用独立集成数据服务（`127.0.0.1:8011`）的真实资料与本地 Ollama `qwen3-embedding:0.6b` 检索结果；问答（`/ask`）未配置远程模型，未调用。
+- 截图均在本机 Edge/Chromium 无头环境采集，未做多浏览器兼容性验证。
+
+### 4.5 逐项确认
+
+| 检查 | 结果 |
+| --- | --- |
+| 1440/1024/390 无横向溢出 | 通过（`real/report.json`、`demo/report.json` 全部 `overflowX=false`） |
+| 六主题切换与持久化 | 通过（六主题截图 + 持久化脚本） |
+| 开屏可跳过、深链接/刷新/减少动态不播放 | 通过（脚本核查，见 4.3） |
+| 既有 shell/writer/storyboard/editing 浏览器流程 | 以 4.1/4.2 通过项为准 |
+| 既有 DOM ID/可访问名称/API 不变 | 通过（各阶段静态审计 + 既有测试断言） |
+| 真实模型/付费生成/真实媒体导出 | **未验证**（本机未配置密钥，且本轮不触发） |
+
+### 4.6 验收期间发现并修复的缺陷
+
+| 缺陷 | 发现方式 | 修复 | 证据 |
+| --- | --- | --- | --- |
+| 剧本页右栏只有标题与提示，`#identifier`/`#data-link`/`#evidence-panel` 落在中栏末尾 | 真实项目截图 + Playwright 调试（`identifier at move=false`） | `studio-adapter.js` 在 detached grid 之前先保存 `#identifier` 节点引用，再挂载到 `.writer-side`；无业务逻辑变化 | `final/07-writer-pins-side.png` 与 `dataLinkInSide/evidenceInSide/identifierInSide=true` 的实测记录 |
+| 同一会话内从深链接回首页会重播短版开屏 | 独立审查脚本，非 webdriver 模拟真人 | `boot.js` 所有跳过分支统一写 `sessionStorage` 会话标记 | 深链接进入 `session=1`、回首页 `splash=false`；首访真人冷启动与 Esc 跳过仍通过 |
+| 768–1023 顶栏阶段导航被压扁、资料库/剪辑不可见 | 独立审查 768 宽实测 | 平板断点隐藏项目 chip 与按钮文字、压缩胶囊 | 768 宽导航容器 478px、所需 247px、无横向溢出；`final/08-tablet-topbar.png` |
+| 独立页面滚动后主题/项目弹层跑到视口外 | 审查在 settings 页滚到底复现 | 弹层改为按触发器包围盒的 fixed 定位，滚动/缩放自动收起 | `final/09-settings-scrolled-popover.png`、`report-review-fixes.json` |
+| 资料库页切换项目跳到剧本页 | 审查阅读 `frameow-data.js` 挂载参数 | mount 补 `stage:'data'` | 实测仍停留在 `/static/data.html?project=…` |
+| 创作板选中镜头卡整卡变主色（低对比） | 截图与计算样式核查 | 收窄页面皮肤按钮主色选择器，排除镜头卡/候选卡/帧位按钮 | `demo/01-board-desktop.png` 选中态恢复浅底 + 2px 主色描边 |
+| 互动故事独立顶栏被页面 CSS 一并隐藏 | 截图核查 | 旧页头隐藏规则排除 `.fw-topbar` | `final/05-play-topbar.png` |
+| 互动故事左栏开局卡 flex 压缩后裁掉勾选框与提交按钮 | 独立 QA 1440×900 复现 | `.game-rail>*{flex:0 0 auto}` 让详情卡按内容展开、侧栏滚动 | `final/10-play-clip-check.png`，提交按钮可见可点 |
+| 剧本页右栏 `h2` 标题文字为空（class 被误传成「核对依据」） | 独立 QA `focused-checks.json` 抓取 `.writer-side h2` | `studio-adapter.js` 改为 `el('h2','','核对依据')` | `final/11-writer-evidence-title.png`，实测 `textContent="核对依据"` 且可见 |
+
+其余页面与修复前截图不受影响。
+
+## 5　风险与已知问题
+
+1. **最终测试数字**：全部修复落地后 `scripts.test_local` 为 566 passed / 5 skipped；`studio-ui` + `editing-ux` 26/26；独立审查浏览器回归 29/29。真实模型、付费生成与真实媒体导出仍未触发。
+2. **演示数据不进入仓库**：演示数据库、`.runtime/` 产物与 `.impeccable/` 截图脚本均为本地临时物，不随功能提交；`docs/qa/` 仅保留本报告引用的截图。
+3. **设置页真实保存在演示临时库执行**：已在演示临时库完成一次 PUT 版本更新（V1→V2，`expected_version` 生效）；未在业务库保存、未做删除（无删除接口），避免污染。
+4. **任务页为当前项目范围**：无全局项目列表接口；方案多时聚合较慢（最多 6 个方案）；未加载缩略图。
+5. **共享外壳的助手面板在桌面占 360px**：与设计稿满宽画布相比，分镜/剪辑页中栏实际宽度更小；这是保留既有「制作助手」交互的取舍，可在后续产品确认后改为默认收起。
+6. **创作板自由连线、审片 A/B 同步播放、移动端完整时间线编辑**按交接包暂缓，未实现也未宣称。
+7. **真实数据状态**：业务库当前无 `fp_model_profiles` 记录，模型选择器在真实库显示「先配置文本模型/读取失败」，属真实状态而非缺陷。
+8. **验证范围**：只在本机 Edge/Chromium 无头环境采集；真实模型调用、付费生成与真实媒体导出均未触发，需另行验收。
+
+## 6　回退方式（可逆）
+
+- **整体回退**：本阶段改动分阶段提交在 `codex/database-foundation`（共享层/剧本 `303b8c1`、资料库 `abb3532`、创作板 `9b09f0e`、剪辑与互动故事 `f00c20a`，其余以最终提交为准）；可用 `git revert <sha>` 或从提交前基线 `2d89d14` 取回。品牌资源与共享层均为新增文件，删除即可恢复旧界面（旧页面 CSS/JS 逻辑未被替换）。
+- **只回退某个页面**：移除该页 head 中的 `frameow.css` / 页面皮肤 / `frameow.js` / `boot.js` 引用即可回到旧样式，业务 JS 不需要回滚。
+- **只关闭新外观**：删除 `studio-ui.css/js`、`studio-adapter.js` 的页面引用可恢复旧页面；不改数据。
+- **关闭开屏**：访问任意页面加 `?splash=0`；或系统 `prefers-reduced-motion`；或删除 `frameow/boot.js` 引用。
+- **回退设置/任务页**：删除 `app/main.py` 的两个路由与 `settings.*`、`tasks.*` 文件即可，其它页面不依赖。
+- **数据回退**：本轮没有迁移/表结构/业务数据写入，无需数据库回滚；演示数据库可整体删除。
+
+## 7　归档状态
+
+- 改动文件与截图目录如第 2、3 节；阶段足迹：`docs/devlog/2026-12-13-frameow-ui-phase1…phase5-01a268.md`。
+- 提交：已按阶段提交并推送 `codex/database-foundation`（最终 SHA 见 GitHub 与本轮交付说明）。全量测试结果为修复后复跑，未把整合前结果当作最终结果。
+- 本报告与阶段 2–5 足迹由文档整理者在整合验收阶段编写，内容区分「已验证 / 仅静态检查 / 未验证」，未把模拟或未触发的结果写成已验证。

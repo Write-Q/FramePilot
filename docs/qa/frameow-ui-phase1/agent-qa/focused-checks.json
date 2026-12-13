@@ -1,0 +1,748 @@
+{
+ "generatedAt": "2026-12-13T07:21:31.512Z",
+ "problemsByArea": {},
+ "writer": {
+  "problems": [
+   "8000: 右栏 h2 标题文本为空或非「核对依据」（面板已挂载；h2={\"text\":\"\",\"className\":\"核对依据\"}，仅显示 EVIDENCE eyebrow）",
+   "8013: 右栏 h2 标题文本为空或非「核对依据」（面板已挂载；h2={\"text\":\"\",\"className\":\"核对依据\"}，仅显示 EVIDENCE eyebrow）"
+  ],
+  "runs": [
+   {
+    "key": "8000",
+    "side": {
+     "exists": true,
+     "visible": true,
+     "rect": {
+      "x": 1103,
+      "y": 235,
+      "w": 300,
+      "h": 272
+     },
+     "eyebrow": "EVIDENCE",
+     "h2": {
+      "text": "",
+      "className": "核对依据"
+     },
+     "text": "EVIDENCE 项目编号：4b2ff84e595d48d196d1cba3f6bc47de 项目资料 ↗ 创作依据 · 从项目资料选择 引用只展示服务端核验的原文；固定后由你确认是否带入意见。",
+     "link": "项目资料 ↗",
+     "children": [
+      "DIV.writer-side-head",
+      "P.hint",
+      "A.",
+      "DETAILS.",
+      "P.writer-side-foot"
+     ]
+    },
+    "grid": {
+     "exists": true,
+     "cols": "236px 431px 300px",
+     "rect": {
+      "x": 396,
+      "y": 235,
+      "w": 1007,
+      "h": 2890
+     }
+    },
+    "rail": {
+     "visible": true,
+     "rect": {
+      "x": 396,
+      "y": 235,
+      "w": 236,
+      "h": 726
+     }
+    },
+    "doc": {
+     "visible": true,
+     "rect": {
+      "x": 652,
+      "y": 235,
+      "w": 431,
+      "h": 2890
+     }
+    },
+    "toolbar": {
+     "visible": true,
+     "rect": {
+      "x": 715,
+      "y": 838,
+      "w": 369,
+      "h": 48
+     },
+     "buttons": [
+      "刷新",
+      "版本历史",
+      "查看依据",
+      "导出"
+     ]
+    },
+    "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛",
+    "aspect": {
+     "docOverflowX": false,
+     "sw": 1440,
+     "iw": 1440
+    },
+    "problems": [
+     "右栏 h2 标题文本为空或非「核对依据」（面板已挂载；h2={\"text\":\"\",\"className\":\"核对依据\"}，仅显示 EVIDENCE eyebrow）"
+    ]
+   },
+   {
+    "key": "8013",
+    "side": {
+     "exists": true,
+     "visible": true,
+     "rect": {
+      "x": 1103,
+      "y": 235,
+      "w": 300,
+      "h": 272
+     },
+     "eyebrow": "EVIDENCE",
+     "h2": {
+      "text": "",
+      "className": "核对依据"
+     },
+     "text": "EVIDENCE 项目编号：ddecc8209c304d968255b15ac79e2767 项目资料 ↗ 创作依据 · 从项目资料选择 引用只展示服务端核验的原文；固定后由你确认是否带入意见。",
+     "link": "项目资料 ↗",
+     "children": [
+      "DIV.writer-side-head",
+      "P.hint",
+      "A.",
+      "DETAILS.",
+      "P.writer-side-foot"
+     ]
+    },
+    "grid": {
+     "exists": true,
+     "cols": "236px 431px 300px",
+     "rect": {
+      "x": 396,
+      "y": 235,
+      "w": 1007,
+      "h": 726
+     }
+    },
+    "rail": {
+     "visible": true,
+     "rect": {
+      "x": 396,
+      "y": 235,
+      "w": 236,
+      "h": 624
+     }
+    },
+    "doc": {
+     "visible": true,
+     "rect": {
+      "x": 652,
+      "y": 235,
+      "w": 431,
+      "h": 726
+     }
+    },
+    "toolbar": {
+     "visible": true,
+     "rect": {
+      "x": 715,
+      "y": 838,
+      "w": 369,
+      "h": 48
+     },
+     "buttons": [
+      "刷新",
+      "版本历史",
+      "查看依据",
+      "导出"
+     ]
+    },
+    "heading": "未说明",
+    "aspect": {
+     "docOverflowX": false,
+     "sw": 1440,
+     "iw": 1440
+    },
+    "problems": [
+     "右栏 h2 标题文本为空或非「核对依据」（面板已挂载；h2={\"text\":\"\",\"className\":\"核对依据\"}，仅显示 EVIDENCE eyebrow）"
+    ]
+   }
+  ],
+  "screenshots": [
+   "shots/focused-writer-side-8000-1440.png",
+   "shots/focused-writer-side-8013-1440.png"
+  ]
+ },
+ "board": {
+  "primaryVar": "#3055e9",
+  "selected": {
+   "pressed": "true",
+   "bg": "color(srgb 0.918824 0.933333 0.991373)",
+   "border": "color(srgb 0.170361 0.302351 0.820182 / 0.448078)",
+   "color": "rgb(24, 34, 61)"
+  },
+  "second": {
+   "pressed": "true",
+   "bg": "color(srgb 0.918824 0.933333 0.991373)",
+   "border": "color(srgb 0.170361 0.302351 0.820182 / 0.448078)",
+   "color": "rgb(24, 34, 61)"
+  },
+  "selectedBgEqualsPrimary": false,
+  "tabs": [
+   {
+    "t": "镜头",
+    "pressed": "true",
+    "box": {
+     "x": 369,
+     "y": -146,
+     "w": 57,
+     "h": 36
+    }
+   },
+   {
+    "t": "文字审核",
+    "pressed": "false",
+    "box": {
+     "x": 429,
+     "y": -146,
+     "w": 82,
+     "h": 36
+    }
+   },
+   {
+    "t": "图片素材",
+    "pressed": "false",
+    "box": {
+     "x": 514,
+     "y": -146,
+     "w": 82,
+     "h": 36
+    }
+   },
+   {
+    "t": "视频与检查",
+    "pressed": "false",
+    "box": {
+     "x": 599,
+     "y": -146,
+     "w": 95,
+     "h": 36
+    }
+   }
+  ],
+  "problems": [],
+  "screenshots": [
+   "shots/focused-board-selected-1440.png"
+  ]
+ },
+ "settings": {
+  "problems": [],
+  "screenshots": [
+   "shots/focused-settings-skip-1440.png",
+   "shots/focused-settings-theme-1440.png",
+   "shots/focused-settings-skip-390.png",
+   "shots/focused-settings-theme-390.png"
+  ],
+  "runs": [
+   {
+    "viewport": "1440x900",
+    "problems": [],
+    "skipLink": {
+     "exists": true,
+     "tag": "A",
+     "cls": "skip-link",
+     "text": "跳到模型配置",
+     "href": "#settings-main",
+     "focused": true,
+     "rect": {
+      "x": 12,
+      "y": 12,
+      "w": 110,
+      "h": 41
+     },
+     "visibleOnFocus": true,
+     "activated": {
+      "hash": "#settings-main",
+      "activeTag": "MAIN",
+      "activeId": "settings-main",
+      "mainFocused": true
+     }
+    },
+    "screenshots": [
+     "shots/focused-settings-skip-1440.png",
+     "shots/focused-settings-theme-1440.png"
+    ],
+    "controls": [
+     {
+      "tag": "input",
+      "id": "config-name",
+      "name": "配置名称",
+      "via": "label"
+     },
+     {
+      "tag": "input",
+      "id": "config-purpose",
+      "name": "用途",
+      "via": "label"
+     },
+     {
+      "tag": "select",
+      "id": "config-adapter",
+      "name": "适配器",
+      "via": "label"
+     },
+     {
+      "tag": "input",
+      "id": "config-timeout",
+      "name": "超时（秒）",
+      "via": "label"
+     },
+     {
+      "tag": "input",
+      "id": "config-url",
+      "name": "API 基础地址",
+      "via": "label"
+     },
+     {
+      "tag": "input",
+      "id": "config-model",
+      "name": "模型名称",
+      "via": "label"
+     },
+     {
+      "tag": "input",
+      "id": "config-env",
+      "name": "密钥环境变量名",
+      "via": "label"
+     },
+     {
+      "tag": "select",
+      "id": "config-protocol",
+      "name": "思考接口规则",
+      "via": "label"
+     }
+    ],
+    "iconButtons": [],
+    "semantics": {
+     "h1": [
+      "模型设置"
+     ],
+     "mainCount": 1,
+     "lang": "zh-CN",
+     "title": "模型设置 · 帧喵 Frameow",
+     "skipTarget": "#settings-main",
+     "skipTargetExists": true,
+     "roleLinks": 8
+    },
+    "focusOrder": [
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "back-link",
+      "text": "← 返回项目",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "",
+      "text": "项目 ddecc820",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "检索决策0›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "资料问答0›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "编剧 / 分镜文本1›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "文字审核0›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "静态帧生成0›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "视频生成0›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "语音识别0›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "语音合成0›",
+      "inViewport": true
+     }
+    ],
+    "themePopover": {
+     "visible": true,
+     "role": "dialog",
+     "expanded": "false",
+     "rect": {
+      "x": 1055,
+      "y": 61,
+      "w": 320,
+      "h": 300
+     },
+     "swatches": [
+      "晴空蓝浅色",
+      "暮霞紫浅色",
+      "竹影绿浅色",
+      "落日橙浅色",
+      "夜幕蓝深色",
+      "黑金深色",
+      "跟随系统当前生效"
+     ],
+     "closed": true
+    }
+   },
+   {
+    "viewport": "390x844",
+    "problems": [],
+    "skipLink": {
+     "exists": true,
+     "tag": "A",
+     "cls": "skip-link",
+     "text": "跳到模型配置",
+     "href": "#settings-main",
+     "focused": true,
+     "rect": {
+      "x": 12,
+      "y": 12,
+      "w": 110,
+      "h": 41
+     },
+     "visibleOnFocus": true,
+     "activated": {
+      "hash": "#settings-main",
+      "activeTag": "MAIN",
+      "activeId": "settings-main",
+      "mainFocused": true
+     }
+    },
+    "screenshots": [
+     "shots/focused-settings-skip-390.png",
+     "shots/focused-settings-theme-390.png"
+    ],
+    "controls": [
+     {
+      "tag": "input",
+      "id": "config-name",
+      "name": "配置名称",
+      "via": "label"
+     },
+     {
+      "tag": "input",
+      "id": "config-purpose",
+      "name": "用途",
+      "via": "label"
+     },
+     {
+      "tag": "select",
+      "id": "config-adapter",
+      "name": "适配器",
+      "via": "label"
+     },
+     {
+      "tag": "input",
+      "id": "config-timeout",
+      "name": "超时（秒）",
+      "via": "label"
+     },
+     {
+      "tag": "input",
+      "id": "config-url",
+      "name": "API 基础地址",
+      "via": "label"
+     },
+     {
+      "tag": "input",
+      "id": "config-model",
+      "name": "模型名称",
+      "via": "label"
+     },
+     {
+      "tag": "input",
+      "id": "config-env",
+      "name": "密钥环境变量名",
+      "via": "label"
+     },
+     {
+      "tag": "select",
+      "id": "config-protocol",
+      "name": "思考接口规则",
+      "via": "label"
+     }
+    ],
+    "iconButtons": [],
+    "semantics": {
+     "h1": [
+      "模型设置"
+     ],
+     "mainCount": 1,
+     "lang": "zh-CN",
+     "title": "模型设置 · 帧喵 Frameow",
+     "skipTarget": "#settings-main",
+     "skipTargetExists": true,
+     "roleLinks": 8
+    },
+    "focusOrder": [
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "back-link",
+      "text": "← 返回项目",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "",
+      "text": "项目 ddecc820",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "检索决策0›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "资料问答0›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "编剧 / 分镜文本1›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "文字审核0›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "静态帧生成0›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "视频生成0›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "语音识别0›",
+      "inViewport": true
+     },
+     {
+      "tag": "a",
+      "id": "",
+      "cls": "role-link",
+      "text": "语音合成0›",
+      "inViewport": true
+     }
+    ],
+    "themePopover": {
+     "visible": true,
+     "role": "dialog",
+     "expanded": "false",
+     "rect": {
+      "x": 49,
+      "y": 54,
+      "w": 291,
+      "h": 444
+     },
+     "swatches": [
+      "晴空蓝浅色",
+      "暮霞紫浅色",
+      "竹影绿浅色",
+      "落日橙浅色",
+      "夜幕蓝深色",
+      "黑金深色",
+      "跟随系统当前生效"
+     ],
+     "closed": true
+    }
+   }
+  ]
+ },
+ "play": {
+  "problems": [],
+  "runs": [
+   {
+    "viewport": "1440x900",
+    "measure": {
+     "card": {
+      "x": 46,
+      "y": 5,
+      "w": 286,
+      "h": 674,
+      "bottom": 678
+     },
+     "rail": {
+      "x": 44,
+      "y": 92,
+      "w": 300,
+      "h": 786,
+      "bottom": 878
+     },
+     "railScrollable": true,
+     "railSH": 998,
+     "railCH": 786,
+     "confirm": {
+      "x": 62,
+      "y": 620,
+      "w": 254,
+      "h": 42,
+      "bottom": 662
+     },
+     "confirmVisible": true
+    },
+    "afterScroll": {
+     "confirm": {
+      "x": 62,
+      "y": 620,
+      "w": 254,
+      "h": 42
+     },
+     "painted": true,
+     "topAtCenter": "BUTTON"
+    },
+    "problems": []
+   },
+   {
+    "viewport": "768x900",
+    "measure": {
+     "card": {
+      "x": 38,
+      "y": 190,
+      "w": 692,
+      "h": 636,
+      "bottom": 827
+     },
+     "rail": {
+      "x": 36,
+      "y": 88,
+      "w": 696,
+      "h": 900,
+      "bottom": 988
+     },
+     "railScrollable": false,
+     "railSH": 900,
+     "railCH": 900,
+     "confirm": {
+      "x": 54,
+      "y": 769,
+      "w": 660,
+      "h": 42,
+      "bottom": 811
+     },
+     "confirmVisible": true
+    },
+    "afterScroll": {
+     "confirm": {
+      "x": 54,
+      "y": 769,
+      "w": 660,
+      "h": 42
+     },
+     "painted": true,
+     "topAtCenter": "BUTTON"
+    },
+    "problems": []
+   },
+   {
+    "viewport": "390x844",
+    "measure": {
+     "card": {
+      "x": 30,
+      "y": 172,
+      "w": 330,
+      "h": 662,
+      "bottom": 834
+     },
+     "rail": {
+      "x": 28,
+      "y": 70,
+      "w": 334,
+      "h": 964,
+      "bottom": 1034
+     },
+     "railScrollable": false,
+     "railSH": 964,
+     "railCH": 964,
+     "confirm": {
+      "x": 43,
+      "y": 778,
+      "w": 304,
+      "h": 42,
+      "bottom": 820
+     },
+     "confirmVisible": true
+    },
+    "afterScroll": {
+     "confirm": {
+      "x": 43,
+      "y": 778,
+      "w": 304,
+      "h": 42
+     },
+     "painted": true,
+     "topAtCenter": "BUTTON"
+    },
+    "problems": []
+   }
+  ],
+  "screenshots": [
+   "shots/focused-play-1440.png",
+   "shots/focused-play-768.png",
+   "shots/focused-play-390.png"
+  ]
+ }
+}

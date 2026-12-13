@@ -1,0 +1,212 @@
+{
+  "app": "http://127.0.0.1:8000",
+  "data": "http://127.0.0.1:8011",
+  "out": "D:\\VScode\\Python\\FramePilot\\docs\\qa\\frameow-ui-phase1\\real",
+  "report": {
+    "writer": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "writerDirect": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "故事项目"
+    },
+    "empty": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "故事项目"
+    },
+    "themeMenu": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "projectMenu": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "settingsMenu": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "palette": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "mobile": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "tablet": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "theme-sky": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "theme-dusk": {
+      "theme": "dusk",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "theme-bamboo": {
+      "theme": "bamboo",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "theme-sunset": {
+      "theme": "sunset",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "theme-night": {
+      "theme": "night",
+      "scheme": "dark",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "theme-gold": {
+      "theme": "gold",
+      "scheme": "dark",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "data": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": null,
+      "heading": null
+    },
+    "dataReader": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": null,
+      "heading": null
+    },
+    "dataMobile": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": null,
+      "heading": null
+    },
+    "play": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": null,
+      "heading": null
+    },
+    "playMobile": {
+      "theme": "night",
+      "scheme": "dark",
+      "overflowX": false,
+      "assistant": null,
+      "heading": null
+    },
+    "boardEmpty": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "分镜项目"
+    },
+    "boardEmptyMobile": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "分镜项目"
+    },
+    "editingEmpty": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "后期项目"
+    },
+    "editingEmptyMobile": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "后期项目"
+    },
+    "settingsPage": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": null,
+      "heading": null
+    },
+    "tasksPage": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": null,
+      "heading": null
+    },
+    "writerPins": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "故事项目"
+    },
+    "global": {
+      "theme": "sky",
+      "scheme": "light",
+      "overflowX": false,
+      "assistant": "已连接",
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛"
+    },
+    "50-splash-light": {
+      "splash": true,
+      "state": "playing"
+    },
+    "51-splash-dark": {
+      "splash": true,
+      "state": "playing"
+    }
+  },
+  "errors": []
+}

@@ -1,0 +1,19 @@
+{
+  "themeOpen": true,
+  "projectOpen": true,
+  "play": {
+    "topbar": true,
+    "brand": "帧喵"
+  },
+  "editing": {
+    "workspace": true,
+    "overflowX": false
+  },
+  "reduced": {
+    "splash": false
+  },
+  "skipped": {
+    "splash": false
+  },
+  "errs": []
+}

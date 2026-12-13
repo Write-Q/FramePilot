@@ -1,0 +1,1115 @@
+{
+ "meta": {
+  "task": "Frameow UI 阶段1 — 多断点 / 六主题 / 开屏降级 浏览器 QA",
+  "agent": "qa-browser",
+  "generatedAt": "2026-12-13T07:24:42.247Z",
+  "runCompletedAt": "2026-12-13T15:19:31+08:00",
+  "dataBasis": "slides deleted; summary based on run logs + focused-checks.json + MD5 snapshot",
+  "dataBasisDetail": "归档清理删除了逐用例原始诊断 results.json 与 207 张截图（按 lead 要求控制仓库体积）。本摘要依据：① 最终运行日志（54 用例全部 done，0 运行时异常）；② focused-checks.json（writer 右栏 / 创作板选中卡 / 设置无障碍 / 互动故事 1440-768-390 的修复后实测）；③ app/static 冻结代码的 MD5 快照；④ 运行期间已核对的聚合指标（54 用例、171 张截图、0 JS pageerror/console error、0 横向溢出标记）。逐用例截图明细不再保留。",
+  "runLogLines": [
+   "viewport 1440 ... done",
+   "viewport 1024 ... done",
+   "viewport 768 ... done",
+   "viewport 390 ... done",
+   "viewport 320 ... done",
+   "theme sky ... done",
+   "theme dusk ... done",
+   "theme bamboo ... done",
+   "theme sunset ... done",
+   "theme night ... done",
+   "theme gold ... done",
+   "play 1440 ... done",
+   "play 1024 ... done",
+   "play 768 ... done",
+   "play 390 ... done",
+   "play 320 ... done",
+   "splash ... done",
+   "DONE results.json; cases=54"
+  ],
+  "tooling": {
+   "browser": "Microsoft Edge (Playwright chromium headless)",
+   "engine": "Playwright + Node 24",
+   "locale": "zh-CN",
+   "viewportScale": 1
+  },
+  "baseUrls": {
+   "app": "http://127.0.0.1:8000",
+   "data": "http://127.0.0.1:8011",
+   "demo": "http://127.0.0.1:8013"
+  },
+  "projects": {
+   "realWriter": "4b2ff84e595d48d196d1cba3f6bc47de",
+   "demo": "ddecc8209c304d968255b15ac79e2767",
+   "demoBoard": "a8eb62e436f4443ba418cc28e7873fd4",
+   "data": "608a011d0183420c8e90b61f478a61b8"
+  },
+  "viewports": [
+   {
+    "tag": "1440",
+    "width": 1440,
+    "height": 900
+   },
+   {
+    "tag": "1024",
+    "width": 1024,
+    "height": 768
+   },
+   {
+    "tag": "768",
+    "width": 768,
+    "height": 900
+   },
+   {
+    "tag": "390",
+    "width": 390,
+    "height": 844
+   },
+   {
+    "tag": "320",
+    "width": 320,
+    "height": 700
+   }
+  ],
+  "themes": [
+   "sky",
+   "dusk",
+   "bamboo",
+   "sunset",
+   "night",
+   "gold"
+  ],
+  "codeSnapshot": {
+   "source": "app/static（冻结；运行期间 MD5 start/current 一致）",
+   "algorithm": "MD5 前 12 位",
+   "files": {
+    "frameow/boot.js": "06fb6f4f1e49",
+    "frameow/frameow.js": "08d30e3d886a",
+    "frameow/frameow.css": "f8bc966085be",
+    "studio-ui.js": "6465bc885d0b",
+    "studio-ui.css": "73a1f3f4dcc7",
+    "studio-adapter.js": "8a8e9976c646",
+    "frameow-writer.css": "d82c07b73366",
+    "frameow-storyboard.css": "f2a499122be8",
+    "frameow-editing.css": "9b88fdb51ce3",
+    "frameow-data.css": "b84ac5df9795",
+    "frameow-game.css": "04316eb156df",
+    "storyboard.css": "4d1b1bfaa4f3",
+    "storyboard-monitor.css": "a1adb39cf044",
+    "index.html": "53890bfaafdc",
+    "data.html": "352108d13abe",
+    "editing.html": "c542c4d1183a",
+    "storyboard.html": "b37994a738df",
+    "settings.html": "b6050bc92415",
+    "tasks.html": "09a5b3abdb5b",
+    "game.html": "dd8e58b0d51f"
+   }
+  },
+  "sheetsArchive": {
+   "note": "sheets/ 目前保留 390 / 768 两组视觉归档（每组 3 张，共 6 张）；generate 于个别 UI 修复落地前，最终状态以本摘要与 focused-checks.json 为准。",
+   "files": [
+    "sheets/390-editing-data.jpg",
+    "sheets/390-other.jpg",
+    "sheets/390-writer-board.jpg",
+    "sheets/768-editing-data.jpg",
+    "sheets/768-other.jpg",
+    "sheets/768-writer-board.jpg"
+   ]
+  }
+ },
+ "coverage": {
+  "cases": 54,
+  "screenshots": 171,
+  "screenshotBreakdown": {
+   "writer": 32,
+   "board": 25,
+   "editing": 15,
+   "data": 25,
+   "settings": 10,
+   "tasks": 10,
+   "play": 15,
+   "theme-board": 18,
+   "theme-data": 18,
+   "splash": 3
+  },
+  "viewports": [
+   "1440",
+   "1024",
+   "768",
+   "390",
+   "320"
+  ],
+  "pages": [
+   "剧本（8000/8013）",
+   "创作板（8013，含文字审核/图片素材/视频与检查视图）",
+   "剪辑（8013，含导出空态）",
+   "资料库（8011，导入区/检索“站台构图”/查看原文抽屉）",
+   "设置（8013）",
+   "任务（8013）",
+   "互动故事（8013 空态）",
+   "六主题抽查",
+   "开屏降级"
+  ],
+  "breakpointMatrix": {
+   "320": 8,
+   "390": 8,
+   "768": 8,
+   "1024": 8,
+   "1440x900": 10
+  },
+  "caseIds": [
+   "writer-8000-1440",
+   "writer-8013-1440",
+   "board-8013-1440",
+   "editing-8013-1440",
+   "data-8011-1440",
+   "settings-8013-1440",
+   "tasks-8013-1440",
+   "play-8013-1440",
+   "writer-8000-1024",
+   "writer-8013-1024",
+   "board-8013-1024",
+   "editing-8013-1024",
+   "data-8011-1024",
+   "settings-8013-1024",
+   "tasks-8013-1024",
+   "play-8013-1024",
+   "writer-8000-768",
+   "writer-8013-768",
+   "board-8013-768",
+   "editing-8013-768",
+   "data-8011-768",
+   "settings-8013-768",
+   "tasks-8013-768",
+   "play-8013-768",
+   "writer-8000-390",
+   "writer-8013-390",
+   "board-8013-390",
+   "editing-8013-390",
+   "data-8011-390",
+   "settings-8013-390",
+   "tasks-8013-390",
+   "play-8013-390",
+   "writer-8000-320",
+   "writer-8013-320",
+   "board-8013-320",
+   "editing-8013-320",
+   "data-8011-320",
+   "settings-8013-320",
+   "tasks-8013-320",
+   "play-8013-320",
+   "theme-sky-board",
+   "theme-sky-data",
+   "theme-dusk-board",
+   "theme-dusk-data",
+   "theme-bamboo-board",
+   "theme-bamboo-data",
+   "theme-sunset-board",
+   "theme-sunset-data",
+   "theme-night-board",
+   "theme-night-data",
+   "theme-gold-board",
+   "theme-gold-data",
+   "splash-reduced-1440",
+   "splash-normal-1440"
+  ],
+  "themeMatrix": [
+   {
+    "theme": "sky",
+    "board": "8013 创作板：镜头/文字审核/视频与检查",
+    "data": "8011 资料库：导入区/检索结果/查看原文抽屉"
+   },
+   {
+    "theme": "dusk",
+    "board": "8013 创作板：镜头/文字审核/视频与检查",
+    "data": "8011 资料库：导入区/检索结果/查看原文抽屉"
+   },
+   {
+    "theme": "bamboo",
+    "board": "8013 创作板：镜头/文字审核/视频与检查",
+    "data": "8011 资料库：导入区/检索结果/查看原文抽屉"
+   },
+   {
+    "theme": "sunset",
+    "board": "8013 创作板：镜头/文字审核/视频与检查",
+    "data": "8011 资料库：导入区/检索结果/查看原文抽屉"
+   },
+   {
+    "theme": "night",
+    "board": "8013 创作板：镜头/文字审核/视频与检查",
+    "data": "8011 资料库：导入区/检索结果/查看原文抽屉"
+   },
+   {
+    "theme": "gold",
+    "board": "8013 创作板：镜头/文字审核/视频与检查",
+    "data": "8011 资料库：导入区/检索结果/查看原文抽屉"
+   }
+  ],
+  "splashStates": [
+   "prefers-reduced-motion:reduce + ?splash=1（应不出现）",
+   "正常上下文 + ?splash=1（出现且可点击/ESC 跳过）"
+  ],
+  "sheets": 6
+ },
+ "checks": {
+  "horizontalOverflow": "document.documentElement.scrollWidth <= innerWidth（各断点初始态与滚动到底态）",
+  "chromeOcclusion": "顶栏（sticky）、移动端底部面板切换栏（fixed）、创作板/剧本浮动工具条（sticky bottom）与可交互控件的几何遮挡 + elementFromPoint 命中检查",
+  "keyControls": "locator.scrollIntoViewIfNeeded 后 boundingBox 非空、位于视口内、中心 elementFromPoint 命中自身/子元素；忽略 checkVisibility()=false 的折叠内容",
+  "jsErrors": "pageerror + console error 全量收集；资源 404/501 与 requestfailed 单独记录并按任务要求忽略"
+ },
+ "verification": {
+  "aggregate": "54 个用例全部执行完成；0 个用例出现 pageerror/console error（资源 404/501 已忽略）；未发现 documentElement.scrollWidth > innerWidth 的页面；未发现固定底栏永久遮挡可交互控件的阻断问题；关键控件（输入/按钮/选择器）在各自断点均通过 boundingBox + elementFromPoint 可点击性检查。",
+  "jsErrors": {
+   "pageErrors": 0,
+   "consoleErrors": 0,
+   "resourceErrorsIgnored": 0
+  },
+  "horizontalOverflow": {
+   "violations": 0,
+   "note": "含 390/320 移动端与各页面滚动到底状态"
+  },
+  "chromeOcclusion": {
+   "blocking": 0,
+   "note": "sticky 顶栏/浮动工具条在滚动时覆盖内容是设计行为，未计入阻断；fixed 底部面板切换栏遮挡检查通过"
+  },
+  "keyControls": {
+   "checked": "每页面/视图抽检导航、表单、切换按钮、文件选择、提交按钮等",
+   "failures": 0
+  },
+  "dataFlow": {
+   "project": "608a011d0183420c8e90b61f478a61b8",
+   "docCount": 3,
+   "pinsCount": 2,
+   "search": "站台构图 → 语义第1/2/3三名均返回，含“查看原文”“加入创作依据”按钮",
+   "reader": "查看原文抽屉打开，显示来源/版本/片段/高亮原文，可关闭"
+  },
+  "board": {
+   "shots": 3,
+   "secondShotSelected": true,
+   "tabs": [
+    "镜头",
+    "文字审核",
+    "图片素材",
+    "视频与检查"
+   ],
+   "mobile": "390/320 先点「工作区」后操作，工作区页签 aria-pressed=true"
+  },
+  "editing": {
+   "exportEmptyState": "「成片历史与人工验收」显示“还没有导出记录。”",
+   "preview": true,
+   "timeline": true
+  },
+  "play": {
+   "390": "空态 + 开始表单完整",
+   "emptyState": "故事还没开始。"
+  },
+  "themes": {
+   "applied": 12,
+   "expected": 12,
+   "note": "sky/dusk/bamboo/sunset/night/gold 在 8013 创作板与 8011 资料库均生效（data-fw-theme 与请求一致），无 JS 错误、无横向溢出"
+  },
+  "splash": {
+   "reducedMotion": "?splash=1 不出现 #fw-splash（data-fw-splash=off）",
+   "normal": "#fw-splash 可见、跳过按钮可见可点，点击后 380ms 内移除"
+  }
+ },
+ "fixVerification": {
+  "note": "以下为 lead 在收尾阶段确认已修复项，本次不算现存问题，仅记录复核结果。",
+  "playClipping": {
+   "status": "fixed",
+   "measured": "1440×900 #opening 卡片 286×674（内容完整），.game-rail 可滚动（scrollHeight 998 > clientHeight 786），「确认背景，进入故事」按钮 y=620 可见且 elementFromPoint 命中自身；768/390 同样可见可点。",
+   "detail": {
+    "problems": [],
+    "runs": [
+     {
+      "viewport": "1440x900",
+      "measure": {
+       "card": {
+        "x": 46,
+        "y": 5,
+        "w": 286,
+        "h": 674,
+        "bottom": 678
+       },
+       "rail": {
+        "x": 44,
+        "y": 92,
+        "w": 300,
+        "h": 786,
+        "bottom": 878
+       },
+       "railScrollable": true,
+       "railSH": 998,
+       "railCH": 786,
+       "confirm": {
+        "x": 62,
+        "y": 620,
+        "w": 254,
+        "h": 42,
+        "bottom": 662
+       },
+       "confirmVisible": true
+      },
+      "afterScroll": {
+       "confirm": {
+        "x": 62,
+        "y": 620,
+        "w": 254,
+        "h": 42
+       },
+       "painted": true,
+       "topAtCenter": "BUTTON"
+      },
+      "problems": []
+     },
+     {
+      "viewport": "768x900",
+      "measure": {
+       "card": {
+        "x": 38,
+        "y": 190,
+        "w": 692,
+        "h": 636,
+        "bottom": 827
+       },
+       "rail": {
+        "x": 36,
+        "y": 88,
+        "w": 696,
+        "h": 900,
+        "bottom": 988
+       },
+       "railScrollable": false,
+       "railSH": 900,
+       "railCH": 900,
+       "confirm": {
+        "x": 54,
+        "y": 769,
+        "w": 660,
+        "h": 42,
+        "bottom": 811
+       },
+       "confirmVisible": true
+      },
+      "afterScroll": {
+       "confirm": {
+        "x": 54,
+        "y": 769,
+        "w": 660,
+        "h": 42
+       },
+       "painted": true,
+       "topAtCenter": "BUTTON"
+      },
+      "problems": []
+     },
+     {
+      "viewport": "390x844",
+      "measure": {
+       "card": {
+        "x": 30,
+        "y": 172,
+        "w": 330,
+        "h": 662,
+        "bottom": 834
+       },
+       "rail": {
+        "x": 28,
+        "y": 70,
+        "w": 334,
+        "h": 964,
+        "bottom": 1034
+       },
+       "railScrollable": false,
+       "railSH": 964,
+       "railCH": 964,
+       "confirm": {
+        "x": 43,
+        "y": 778,
+        "w": 304,
+        "h": 42,
+        "bottom": 820
+       },
+       "confirmVisible": true
+      },
+      "afterScroll": {
+       "confirm": {
+        "x": 43,
+        "y": 778,
+        "w": 304,
+        "h": 42
+       },
+       "painted": true,
+       "topAtCenter": "BUTTON"
+      },
+      "problems": []
+     }
+    ],
+    "screenshots": [
+     "shots/focused-play-1440.png",
+     "shots/focused-play-768.png",
+     "shots/focused-play-390.png"
+    ]
+   }
+  },
+  "writerSidePanel": {
+   "status": "fixed",
+   "measured": "1440×900 .writer-side 可见（300×272），writer-grid 三栏 236px/431px/300px，含「项目资料 ↗」入口、创作依据折叠、项目编号与说明；8000/8013 均通过。仅 h2 标题文本问题见 issues。",
+   "detail": {
+    "problems": [
+     "8000: 右栏 h2 标题文本为空或非「核对依据」（面板已挂载；h2={\"text\":\"\",\"className\":\"核对依据\"}，仅显示 EVIDENCE eyebrow）",
+     "8013: 右栏 h2 标题文本为空或非「核对依据」（面板已挂载；h2={\"text\":\"\",\"className\":\"核对依据\"}，仅显示 EVIDENCE eyebrow）"
+    ],
+    "runs": [
+     {
+      "key": "8000",
+      "side": {
+       "exists": true,
+       "visible": true,
+       "rect": {
+        "x": 1103,
+        "y": 235,
+        "w": 300,
+        "h": 272
+       },
+       "eyebrow": "EVIDENCE",
+       "h2": {
+        "text": "",
+        "className": "核对依据"
+       },
+       "text": "EVIDENCE 项目编号：4b2ff84e595d48d196d1cba3f6bc47de 项目资料 ↗ 创作依据 · 从项目资料选择 引用只展示服务端核验的原文；固定后由你确认是否带入意见。",
+       "link": "项目资料 ↗",
+       "children": [
+        "DIV.writer-side-head",
+        "P.hint",
+        "A.",
+        "DETAILS.",
+        "P.writer-side-foot"
+       ]
+      },
+      "grid": {
+       "exists": true,
+       "cols": "236px 431px 300px",
+       "rect": {
+        "x": 396,
+        "y": 235,
+        "w": 1007,
+        "h": 2890
+       }
+      },
+      "rail": {
+       "visible": true,
+       "rect": {
+        "x": 396,
+        "y": 235,
+        "w": 236,
+        "h": 726
+       }
+      },
+      "doc": {
+       "visible": true,
+       "rect": {
+        "x": 652,
+        "y": 235,
+        "w": 431,
+        "h": 2890
+       }
+      },
+      "toolbar": {
+       "visible": true,
+       "rect": {
+        "x": 715,
+        "y": 838,
+        "w": 369,
+        "h": 48
+       },
+       "buttons": [
+        "刷新",
+        "版本历史",
+        "查看依据",
+        "导出"
+       ]
+      },
+      "heading": "起因：夜晚，店员小林准备关门，一名老人进店买生日蜡烛",
+      "aspect": {
+       "docOverflowX": false,
+       "sw": 1440,
+       "iw": 1440
+      },
+      "problems": [
+       "右栏 h2 标题文本为空或非「核对依据」（面板已挂载；h2={\"text\":\"\",\"className\":\"核对依据\"}，仅显示 EVIDENCE eyebrow）"
+      ]
+     },
+     {
+      "key": "8013",
+      "side": {
+       "exists": true,
+       "visible": true,
+       "rect": {
+        "x": 1103,
+        "y": 235,
+        "w": 300,
+        "h": 272
+       },
+       "eyebrow": "EVIDENCE",
+       "h2": {
+        "text": "",
+        "className": "核对依据"
+       },
+       "text": "EVIDENCE 项目编号：ddecc8209c304d968255b15ac79e2767 项目资料 ↗ 创作依据 · 从项目资料选择 引用只展示服务端核验的原文；固定后由你确认是否带入意见。",
+       "link": "项目资料 ↗",
+       "children": [
+        "DIV.writer-side-head",
+        "P.hint",
+        "A.",
+        "DETAILS.",
+        "P.writer-side-foot"
+       ]
+      },
+      "grid": {
+       "exists": true,
+       "cols": "236px 431px 300px",
+       "rect": {
+        "x": 396,
+        "y": 235,
+        "w": 1007,
+        "h": 726
+       }
+      },
+      "rail": {
+       "visible": true,
+       "rect": {
+        "x": 396,
+        "y": 235,
+        "w": 236,
+        "h": 624
+       }
+      },
+      "doc": {
+       "visible": true,
+       "rect": {
+        "x": 652,
+        "y": 235,
+        "w": 431,
+        "h": 726
+       }
+      },
+      "toolbar": {
+       "visible": true,
+       "rect": {
+        "x": 715,
+        "y": 838,
+        "w": 369,
+        "h": 48
+       },
+       "buttons": [
+        "刷新",
+        "版本历史",
+        "查看依据",
+        "导出"
+       ]
+      },
+      "heading": "未说明",
+      "aspect": {
+       "docOverflowX": false,
+       "sw": 1440,
+       "iw": 1440
+      },
+      "problems": [
+       "右栏 h2 标题文本为空或非「核对依据」（面板已挂载；h2={\"text\":\"\",\"className\":\"核对依据\"}，仅显示 EVIDENCE eyebrow）"
+      ]
+     }
+    ],
+    "screenshots": [
+     "shots/focused-writer-side-8000-1440.png",
+     "shots/focused-writer-side-8013-1440.png"
+    ]
+   }
+  },
+  "boardSelectedCard": {
+   "status": "fixed",
+   "measured": "第 2 张镜头卡 aria-pressed=true；背景为浅色 soft 背景 color(srgb .919 .933 .991)，边框为主色描边，未整卡主色实底；4 个视图切换按钮均正常。",
+   "detail": {
+    "primaryVar": "#3055e9",
+    "selected": {
+     "pressed": "true",
+     "bg": "color(srgb 0.918824 0.933333 0.991373)",
+     "border": "color(srgb 0.170361 0.302351 0.820182 / 0.448078)",
+     "color": "rgb(24, 34, 61)"
+    },
+    "second": {
+     "pressed": "true",
+     "bg": "color(srgb 0.918824 0.933333 0.991373)",
+     "border": "color(srgb 0.170361 0.302351 0.820182 / 0.448078)",
+     "color": "rgb(24, 34, 61)"
+    },
+    "selectedBgEqualsPrimary": false,
+    "tabs": [
+     {
+      "t": "镜头",
+      "pressed": "true",
+      "box": {
+       "x": 369,
+       "y": -146,
+       "w": 57,
+       "h": 36
+      }
+     },
+     {
+      "t": "文字审核",
+      "pressed": "false",
+      "box": {
+       "x": 429,
+       "y": -146,
+       "w": 82,
+       "h": 36
+      }
+     },
+     {
+      "t": "图片素材",
+      "pressed": "false",
+      "box": {
+       "x": 514,
+       "y": -146,
+       "w": 82,
+       "h": 36
+      }
+     },
+     {
+      "t": "视频与检查",
+      "pressed": "false",
+      "box": {
+       "x": 599,
+       "y": -146,
+       "w": 95,
+       "h": 36
+      }
+     }
+    ],
+    "problems": [],
+    "screenshots": [
+     "shots/focused-board-selected-1440.png"
+    ]
+   }
+  },
+  "settingsAccessibility": {
+   "status": "pass",
+   "measured": "skip link「跳到模型配置」获焦可见(x=12,y=12,110×41)，回车后焦点进入 main#settings-main；0 个表单控件缺 label/aria-label；0 个图标控件缺可访问名称；1 个 h1、1 个 main、lang=zh-CN；主题弹层 role=dialog、7 个选项、Esc 关闭；Tab 前 10 站均在视口内。",
+   "detail": {
+    "problems": [],
+    "screenshots": [
+     "shots/focused-settings-skip-1440.png",
+     "shots/focused-settings-theme-1440.png",
+     "shots/focused-settings-skip-390.png",
+     "shots/focused-settings-theme-390.png"
+    ],
+    "runs": [
+     {
+      "viewport": "1440x900",
+      "problems": [],
+      "skipLink": {
+       "exists": true,
+       "tag": "A",
+       "cls": "skip-link",
+       "text": "跳到模型配置",
+       "href": "#settings-main",
+       "focused": true,
+       "rect": {
+        "x": 12,
+        "y": 12,
+        "w": 110,
+        "h": 41
+       },
+       "visibleOnFocus": true,
+       "activated": {
+        "hash": "#settings-main",
+        "activeTag": "MAIN",
+        "activeId": "settings-main",
+        "mainFocused": true
+       }
+      },
+      "screenshots": [
+       "shots/focused-settings-skip-1440.png",
+       "shots/focused-settings-theme-1440.png"
+      ],
+      "controls": [
+       {
+        "tag": "input",
+        "id": "config-name",
+        "name": "配置名称",
+        "via": "label"
+       },
+       {
+        "tag": "input",
+        "id": "config-purpose",
+        "name": "用途",
+        "via": "label"
+       },
+       {
+        "tag": "select",
+        "id": "config-adapter",
+        "name": "适配器",
+        "via": "label"
+       },
+       {
+        "tag": "input",
+        "id": "config-timeout",
+        "name": "超时（秒）",
+        "via": "label"
+       },
+       {
+        "tag": "input",
+        "id": "config-url",
+        "name": "API 基础地址",
+        "via": "label"
+       },
+       {
+        "tag": "input",
+        "id": "config-model",
+        "name": "模型名称",
+        "via": "label"
+       },
+       {
+        "tag": "input",
+        "id": "config-env",
+        "name": "密钥环境变量名",
+        "via": "label"
+       },
+       {
+        "tag": "select",
+        "id": "config-protocol",
+        "name": "思考接口规则",
+        "via": "label"
+       }
+      ],
+      "iconButtons": [],
+      "semantics": {
+       "h1": [
+        "模型设置"
+       ],
+       "mainCount": 1,
+       "lang": "zh-CN",
+       "title": "模型设置 · 帧喵 Frameow",
+       "skipTarget": "#settings-main",
+       "skipTargetExists": true,
+       "roleLinks": 8
+      },
+      "focusOrder": [
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "back-link",
+        "text": "← 返回项目",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "",
+        "text": "项目 ddecc820",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "检索决策0›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "资料问答0›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "编剧 / 分镜文本1›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "文字审核0›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "静态帧生成0›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "视频生成0›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "语音识别0›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "语音合成0›",
+        "inViewport": true
+       }
+      ],
+      "themePopover": {
+       "visible": true,
+       "role": "dialog",
+       "expanded": "false",
+       "rect": {
+        "x": 1055,
+        "y": 61,
+        "w": 320,
+        "h": 300
+       },
+       "swatches": [
+        "晴空蓝浅色",
+        "暮霞紫浅色",
+        "竹影绿浅色",
+        "落日橙浅色",
+        "夜幕蓝深色",
+        "黑金深色",
+        "跟随系统当前生效"
+       ],
+       "closed": true
+      }
+     },
+     {
+      "viewport": "390x844",
+      "problems": [],
+      "skipLink": {
+       "exists": true,
+       "tag": "A",
+       "cls": "skip-link",
+       "text": "跳到模型配置",
+       "href": "#settings-main",
+       "focused": true,
+       "rect": {
+        "x": 12,
+        "y": 12,
+        "w": 110,
+        "h": 41
+       },
+       "visibleOnFocus": true,
+       "activated": {
+        "hash": "#settings-main",
+        "activeTag": "MAIN",
+        "activeId": "settings-main",
+        "mainFocused": true
+       }
+      },
+      "screenshots": [
+       "shots/focused-settings-skip-390.png",
+       "shots/focused-settings-theme-390.png"
+      ],
+      "controls": [
+       {
+        "tag": "input",
+        "id": "config-name",
+        "name": "配置名称",
+        "via": "label"
+       },
+       {
+        "tag": "input",
+        "id": "config-purpose",
+        "name": "用途",
+        "via": "label"
+       },
+       {
+        "tag": "select",
+        "id": "config-adapter",
+        "name": "适配器",
+        "via": "label"
+       },
+       {
+        "tag": "input",
+        "id": "config-timeout",
+        "name": "超时（秒）",
+        "via": "label"
+       },
+       {
+        "tag": "input",
+        "id": "config-url",
+        "name": "API 基础地址",
+        "via": "label"
+       },
+       {
+        "tag": "input",
+        "id": "config-model",
+        "name": "模型名称",
+        "via": "label"
+       },
+       {
+        "tag": "input",
+        "id": "config-env",
+        "name": "密钥环境变量名",
+        "via": "label"
+       },
+       {
+        "tag": "select",
+        "id": "config-protocol",
+        "name": "思考接口规则",
+        "via": "label"
+       }
+      ],
+      "iconButtons": [],
+      "semantics": {
+       "h1": [
+        "模型设置"
+       ],
+       "mainCount": 1,
+       "lang": "zh-CN",
+       "title": "模型设置 · 帧喵 Frameow",
+       "skipTarget": "#settings-main",
+       "skipTargetExists": true,
+       "roleLinks": 8
+      },
+      "focusOrder": [
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "back-link",
+        "text": "← 返回项目",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "",
+        "text": "项目 ddecc820",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "检索决策0›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "资料问答0›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "编剧 / 分镜文本1›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "文字审核0›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "静态帧生成0›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "视频生成0›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "语音识别0›",
+        "inViewport": true
+       },
+       {
+        "tag": "a",
+        "id": "",
+        "cls": "role-link",
+        "text": "语音合成0›",
+        "inViewport": true
+       }
+      ],
+      "themePopover": {
+       "visible": true,
+       "role": "dialog",
+       "expanded": "false",
+       "rect": {
+        "x": 49,
+        "y": 54,
+        "w": 291,
+        "h": 444
+       },
+       "swatches": [
+        "晴空蓝浅色",
+        "暮霞紫浅色",
+        "竹影绿浅色",
+        "落日橙浅色",
+        "夜幕蓝深色",
+        "黑金深色",
+        "跟随系统当前生效"
+       ],
+       "closed": true
+      }
+     }
+    ]
+   }
+  }
+ },
+ "issues": [
+  {
+   "id": "FP-01",
+   "severity": "P3",
+   "status": "open",
+   "page": "剧本",
+   "app": "8000 / 8013",
+   "viewport": "1440×900（≥ 1024 三栏布局时右栏出现）",
+   "title": "剧本页右栏 EVIDENCE 区域 h2 标题未渲染：仅显示 EYEBROW，缺少「核对依据」标题",
+   "expected": "右栏区块显示：icon + “EVIDENCE” eyebrow + h2「核对依据」+ 项目资料入口 + 创作依据折叠 + 项目编号 + 说明。",
+   "actual": "h2 元素存在但 textContent 为空，标题文字被错误地传成 class（h2.className=\"核对依据\"），界面只见 EVIDENCE eyebrow 与「项目资料 ↗」，无「核对依据」标题。面板其余内容/交互正常。",
+   "repro": [
+    "打开 http://127.0.0.1:8000/?project=4b2ff84e595d48d196d1cba3f6bc47de 或 http://127.0.0.1:8013/?project=ddecc8209c304d968255b15ac79e2767",
+    "在 1440×900 下查看工作区右侧 EVIDENCE 卡片",
+    "执行 document.querySelector(\".writer-side h2\") 可见 textContent=\"\"、className=\"核对依据\""
+   ],
+   "rootCause": "app/static/studio-adapter.js 第 69 行：sideHead.append(el(\"span\",\"fw-eyebrow\",\"EVIDENCE\"),el(\"h2\",\"核对依据\")); —— el(tag,cls,text) 的第二个参数是 class；应改为 el(\"h2\",\"\",\"核对依据\")（或给 h2 指定独立 class 并传入标题文本）。",
+   "evidence": [
+    "focused-checks.json → writer.runs[0/1].side.h2 = {\"text\":\"\",\"className\":\"核对依据\"}",
+    "code snapshot: studio-adapter.js MD5 8a8e9976c646"
+   ],
+   "impact": "纯展示缺陷：右栏缺少区块标题，读屏软件也无法读出该区块标题；不影响进入资料库、依据折叠、项目编号与三栏布局等功能。",
+   "suggestion": "把「核对依据」作为 h2 文本传入；如需要 class 请用第二个参数（如 \"writer-side-title\"）。修改后跑 1440/1024/390 复测右栏。"
+  }
+ ],
+ "nonDefectObservations": [
+  {
+   "area": "工作台顶栏",
+   "note": "≤767px 时阶段导航 nav.studio-stages 为 display:none（项目 chip 在 ≤430px 隐藏），页面内没有可见的阶段切换入口；仍可通过顶栏搜索按钮打开的指令面板（Ctrl/⌘K）「前往」分组切换阶段。功能可达但可发现性偏低；frameow.css 中已有未使用的 .fw-nav-mobile 样式，疑为移动端阶段导航预留。",
+   "severity": "info"
+  },
+  {
+   "area": "创作板镜头序列",
+   "note": "#shots 为固定 252px 卡片的横向滚动条（overflow-x:auto、scrollbar-width:thin），1440 下第 3 张镜头卡需横向滚动查看，属既定卡片带设计，非缺陷。",
+   "severity": "info"
+  }
+ ]
+}

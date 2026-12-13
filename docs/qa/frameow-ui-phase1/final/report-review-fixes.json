@@ -1,0 +1,28 @@
+{
+  "deepLink": {
+    "splash": false,
+    "session": "1"
+  },
+  "sameSessionHome": {
+    "splash": true
+  },
+  "firstVisit": {
+    "splash": true
+  },
+  "afterEsc": {
+    "splash": false,
+    "session": "1"
+  },
+  "tabletNav": {
+    "display": "flex",
+    "width": 478,
+    "needed": 247,
+    "overflowX": false
+  },
+  "scrolledPopover": {
+    "top": 61,
+    "bottom": 361,
+    "visible": true
+  },
+  "dataLoadTarget": "http://127.0.0.1:8011/static/data.html?project=608a011d0183420c8e90b61f478a61b8"
+}

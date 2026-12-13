@@ -1,0 +1,69 @@
+{
+  "out": "D:\\VScode\\Python\\FramePilot\\docs\\qa\\frameow-ui-phase1\\demo",
+  "report": {
+    "01-board-desktop": {
+      "theme": "sky",
+      "overflowX": false,
+      "board": true,
+      "shots": 3,
+      "assistant": "已连接"
+    },
+    "02-board-review": {
+      "theme": "sky",
+      "overflowX": false,
+      "board": true,
+      "shots": 3,
+      "assistant": "已连接"
+    },
+    "03-board-mobile": {
+      "theme": "sky",
+      "overflowX": false,
+      "board": true,
+      "shots": 3,
+      "assistant": "已连接"
+    },
+    "04-board-night": {
+      "theme": "night",
+      "overflowX": false,
+      "board": true,
+      "shots": 3,
+      "assistant": "已连接"
+    },
+    "05-editing-desktop": {
+      "theme": "sky",
+      "overflowX": false,
+      "board": false,
+      "shots": 0,
+      "assistant": "已连接"
+    },
+    "06-tasks-desktop": {
+      "theme": "sky",
+      "overflowX": false,
+      "board": false,
+      "shots": 0,
+      "assistant": null
+    },
+    "07-settings-desktop": {
+      "theme": "sky",
+      "overflowX": false,
+      "board": false,
+      "shots": 0,
+      "assistant": null
+    },
+    "08-writer-demo": {
+      "theme": "sky",
+      "overflowX": false,
+      "board": false,
+      "shots": 0,
+      "assistant": "已连接"
+    },
+    "09-board-tablet": {
+      "theme": "sky",
+      "overflowX": false,
+      "board": true,
+      "shots": 3,
+      "assistant": "已连接"
+    }
+  },
+  "errors": []
+}
