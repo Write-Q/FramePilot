@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>帧知喵见 · Frameow 开屏预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eceef6;color:#191a32;font:14px "Segoe UI","Microsoft YaHei",sans-serif;display:grid;align-content:center;justify-items:center;min-height:100dvh}
+main{width:min(96vw,1320px,calc((100dvh - 156px)*1.77778));min-width:min(94vw,490px)}
+header,footer,nav{display:flex;align-items:center;gap:10px}header{justify-content:space-between;margin:14px 0;flex-wrap:wrap}strong{font-size:17px}
+nav{gap:3px;background:white;padding:4px;border-radius:13px}button{padding:10px 15px;line-height:1.4;font:inherit;background:transparent;border:0;border-radius:10px;cursor:pointer;color:inherit;white-space:nowrap}
+button[aria-pressed=true],#play{background:#393bec;color:white}
+#screen{border-radius:20px;overflow:hidden;aspect-ratio:16/9;box-shadow:0 7px 24px #20234e09}svg{display:block;width:100%;height:auto}footer{margin:15px 0}input{min-width:20px;flex:1;accent-color:#4a44ef;cursor:pointer}output{font-variant-numeric:tabular-nums;color:#434762;white-space:nowrap}
+@media(max-width:540px){nav{width:100%}nav button{flex:1;padding:9px 5px}footer{gap:5px}button{padding:9px 10px}output{font-size:12px}}
+</style><main>
+<header><strong>帧知喵见　Frameow</strong><nav aria-label="版本"><button aria-pressed="true">浅色完整版</button><button aria-pressed="false">深色完整版</button><button aria-pressed="false">日常短版</button></nav></header>
+<div id="screen" aria-label="品牌开屏动效" role="img"></div>
+<footer><button id="play">暂停</button><button id="reset">重播</button><input type="range" aria-label="播放进度" min="0" step="0.01" max="5.6" value="0"><output>0.0 / 5.6 s</output></footer></main>
+<script>
+const light={ink:'#171933',brand:'#4946f5',high:'#2f30eb',accent:'#16c4ab',bg:'#fafaff',sub:'#535770',faint:'#d5dbfa',white:'#ffffff'}
+const dark={ink:'#f6f6ff',brand:'#908cff',high:'#9796ff',accent:'#4fe6cd',bg:'#101226',sub:'#c0c5e3',faint:'#32385b',white:'#fff'}
+const fix=n=>Number(n.toFixed(4)),cl=v=>Math.min(1,Math.max(0,v)),ss=t=>t*t*(3-2*t),go=(t,b,d)=>ss(cl((t-b)/d)),ease=(t,b,d)=>1-(1-cl((t-b)/d))**3,lerp=(a,b,k)=>a+(b-a)*k
+function group(body,trans='',alpha=1,attr=''){return alpha<=0?'':'<g transform="'+trans+'" opacity="'+fix(alpha)+'" '+attr+'>'+body+'</g>'}
+const at=(x,y,z,b,op=1)=>group(b,'translate('+fix(x)+' '+fix(y)+') scale('+fix(z)+')',op)
+const fill=(d,c,att='')=>'<path d="'+d+'" fill="'+c+'" '+att+'/>'
+const stroke=(d,c,w,cap='round',attr='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="'+cap+'" stroke-linejoin="round" '+attr+'/>'
+const rect=(x,y,w,h,r,c)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'"/>'
+const disk=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>'
+const sv=(w,h,body,title='帧知喵见 · 帧喵 Frameow',W=w,H=h)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+title+'">'+body+'</svg>'
+const tr=(words,x,y,size,c,wt=500,space=0,align='start')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+align+'" fill="'+c+'" font-size="'+size+'" font-weight="'+wt+'" letter-spacing="'+space+'" font-family="Segoe UI, Microsoft YaHei, sans-serif">'+words+'</text>'
+function mark(p=light,opt={}){
+const {play=1,eyes=0,blink=0,peek=1,open=1,ear=0,mono=false}=opt
+const a=mono?p.ink:p.brand,b=mono?p.ink:p.accent
+const l='M5 83C5 79 8 78 12 79L48 90Q56 92.5 56 100V112L14 99Q5 96 5 88Z'
+const r='M115 83C115 79 112 78 108 79L72 90Q64 92.5 64 100V112L106 99Q115 96 115 88Z'
+const face='M8 70L10 15Q10.6 4 20 10L42 24Q60 21 78 24L'+(100+ear*4)+' '+(10+ear*6)+'Q'+(109+ear*3)+' '+(4+ear*4)+' 110 15L112 70Q102 70 89 75L71 80Q63 82 60 85Q57 82 49 80L31 75Q18 70 8 70Z'
+const tri='M48 41Q48 34 54 37L78 50Q85 54 78 58L54 71Q48 74 48 67Z'
+const eye=(x)=>'M'+(x-4)+' 48a4 4 0 0 1 8 0v10a4 4 0 0 1-8 0Z'
+const cut=play===1?tri:''
+const head=fill(face+cut,a,'fill-rule="evenodd"')
+let f=head
+if(play<1&&play>0)f+=group(fill(tri,p.bg),'translate(60 54) scale('+fix(play)+') translate(-60 -54)')
+if(eyes>0)f+=group(fill(eye(38)+eye(82),p.bg),'translate(60 53) scale('+fix(eyes)+' '+fix(eyes*(1-.85*blink))+') translate(-60 -53)')
+const twist=(side)=>'translate(60 99) rotate('+fix(side*(1-open)*39)+') scale('+fix(.74+.26*open)+') translate(-60 -99)'
+return group(f,'translate(0 '+fix((1-peek)*18)+')',peek)+group(fill(l,a),twist(-1),cl(open*3))+group(fill(r,b),twist(1),cl(open*3))
+}
+function cn(i,c){
+const s=(d,w=9)=>stroke(d,c,w,'butt')
+const corner=(d,w=9)=>stroke(d,c,w,'square')
+switch(i){
+case 0:return s('M10 80V28H36V70Q36 75 31 75H28M23 6V96',8.2)+s('M65 5V33M65 16H95M47 76V35H89V76',9)+s('M68 46V59C68 75 61 84 41 92M69 76L95 93',9.5)
+case 1:return s('M21 5Q18 23 8 36M16 20H52M6 47H53M32 20V44C32 64 27 81 8 93M30 61L52 86',9.6)+s('M62 91V20H91V91M62 82H91',10)
+case 2:return s('M9 86V23H29V79M9 74H29',8.8)+s('M37 22H96M52 6V34M81 6V34',9.7)+s('M42 95V44H91V95M42 88H91M42 66H91M66.5 44V88',8.8)
+case 3:return s('M18 67V13H82V67',10.5)+s('M50 26V45C50 72 38 86 7 92M58 59V81Q58 89 67 89H81Q91 89 91 73',10.5)
+}
+}
+function chinese(p,short=false,mono=false){
+const chars=short?[0,2]:[0,1,2,3]
+return chars.map((k,i)=>at(i*111,0,1,cn(k,!mono&&k%2===0?p.brand:p.ink))).join('')
+}
+function word(c){
+const q=(d,w=8)=>stroke(d,c,w,'butt')
+const line=(d,w=8)=>stroke(d,c,w)
+const ring=(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="13.5" fill="none" stroke="'+c+'" stroke-width="7.7"/>'
+return fill('M1 49V8Q1 3 6 3H34V11H10V23H30V31H10V49Z',c)+q('M39 49V17M39 34Q39 19 54 19',8)+ring(72,32.5)+q('M85.5 16V49',7.7)+q('M99 49V16M99 31C99 14 122 14 122 29V49M122 31C122 14 145 14 145 29V49',7.6)+
+q('M181.5 40C175 51 155.5 48 155.5 33C155.5 14 182 14 182 32H156',7.3)+ring(206,32.5)+
+q('M228 16L237.6 45.3Q238.2 47 239 45.3L248 19L257.1 45.3Q257.9 47 258.5 45.3L268 16',7.7)
+}
+const app=(p=light)=>sv(128,128,rect(0,0,128,128,30,p.brand)+at(11,10,.886,mark({...p,brand:'#fff',accent:'#79f0d2'})),'帧喵应用图标',512,512)
+function lock(p,compact=true){
+let k=compact?.765:.765,ww=compact?211:433
+return at(0,0,1.25,mark(p))+at(178,12,k,chinese(p,compact,!compact))+at(181,99,compact?.58:.64,word(p.ink))
+}
+const total=5.6
+function shape(t,p){
+const opening=ease(t,.015,.62),peek=ease(t,.16,.46),blink=go(t,.62,.068)-go(t,.688,.123)
+const eyes=1-go(t,.9,.16),play=ease(t,1.01,.258),ear=(go(t,.32,.13)-go(t,.45,.25))*1.2
+const wide=go(t,1.22,.55),tight=go(t,3.33,.60),wordIn=ease(t,3.73,.5),tagIn=ease(t,4.12,.49)
+const bg=p.bg
+const spr=(x,y,z,c,st,du,r)=>{let k=cl((t-st)/du),sc=Math.sin(Math.PI*k);return group(fill('M0 -22Q2 -2 19 0Q2 2 0 22Q-2 2 -19 0Q-2 -2 0 -22',c),'translate('+x+' '+(y-18*k)+') scale('+z*sc+') rotate('+r*k+')',sc)}
+let fluid=rect(0,0,1920,1080,0,bg)
+const pad=1-go(t,1.10,.32)
+const dist=lerp(245,205,opening)+go(t,1.16,.32)*55
+for(let i=0;i<4;i++)fluid+=group(stroke('M'+(dist-31)+' '+dist+'h19q12 0 12 -12v-19',p.faint,5),'translate(960 540) rotate('+90*i+')',pad*go(t,0,.29))
+let m=mark(p,{open:opening,peek,blink,eyes,ear,play})
+const cx=960-361*wide+194*tight,cy=540-10*wide-45*tight
+const mz=2.78-.14*opening-.92*wide+.11*tight
+fluid+=at(cx-mz*60,cy-mz*60+(1-opening)*24,mz,m)
+fluid+=spr(1131,429,1.15,p.accent,.95,.49,40)+spr(1161,477,.55,p.brand,1.01,.42,44)
+const lose=go(t,3.14,.29)
+for(let i=0;i<4;i++){
+const on=ease(t,1.642+.055*i,.33),k=i%2===0,dx=748+i*169+(1-wide)*240
+const x=k?lerp(dx,i===0?939:1084,tight):dx+lose*16
+const y=455+36*(1-on)+(k?-60*tight:-43*lose)
+let z=1.50-(k?.205*tight:0)
+fluid+=at(x,y,z,cn(i,k?p.brand:p.ink),on*(k?1:1-lose))
+}
+let f=at(942,543+29*(1-wordIn),1.004,word(p.ink))
+fluid+=group(f,'',wordIn,'clip-path="url(#write)"')
+const endx=942+273*wordIn
+fluid+='<defs><clipPath id="write"><rect x="932" y="509" width="'+(endx-932+7)+'" height="130"/></clipPath></defs>'
+const dot=go(t,3.53,.115)*(1-go(t,3.93,.235))
+fluid+=disk(endx+14,568,6.4*dot,p.accent)
+fluid+=group(tr('把所知，变成所见。',964,692+18*(1-tagIn),34,p.sub,500,6,'middle'),'',tagIn)
+return fluid
+}
+const splash=(t,p,w=1920,h=1080)=>sv(1920,1080,group(shape(t,p),'translate(960 540) scale(1.21) translate(-960 -540)'),'帧知喵见 · 帧喵 Frameow',w,h)
+function quick(t,p){
+let k=go(t,.55,.46),open=ease(t,0,.35),peek=ease(t,.03,.32)
+let b=rect(0,0,1920,1080,0,p.bg)
+b+=at(820-172*k,400+7*k,2.32-.12*k,mark(p,{open,peek,blink:go(t,.31,.06)-go(t,.37,.09),eyes:1-go(t,.42,.09),play:ease(t,.49,.16)}))
+const l=ease(t,.87,.29),alpha=ease(t,1.01,.31)
+b+=at(958+43*(1-l),418,1.57,chinese(p,true),l)+at(959,597-11*alpha,1.2,word(p.ink),alpha)
+return sv(1920,1080,b)}
+
+
+const stage=document.querySelector('#screen'),slide=document.querySelector('input'),read=document.querySelector('output'),button=document.querySelector('#play'),tabs=document.querySelectorAll('nav button'),low=matchMedia('(prefers-reduced-motion: reduce)')
+let mode=0,pos=0,limit=5.6,last=0,running=false,req
+function draw(){stage.innerHTML=mode===2?quick(pos,light):splash(pos,mode?dark:light);slide.value=pos;read.textContent=pos.toFixed(1)+' / '+limit.toFixed(1)+' s'}
+function stop(){running=false;cancelAnimationFrame(req);button.textContent=pos>=limit?'重播':'播放'}
+function tick(now){pos=Math.min(limit,Math.max(0,(now-last)/1000));draw();if(pos===limit)stop();else req=requestAnimationFrame(tick)}
+function start(){stop();if(pos>=limit)pos=0;last=performance.now()-pos*1000;running=true;button.textContent='暂停';draw();req=requestAnimationFrame(tick)}
+function select(i){mode=i;tabs.forEach((t,j)=>t.setAttribute('aria-pressed',j===i));limit=i===2?1.8:5.6;slide.max=limit;pos=low.matches?limit:0;stop();draw();if(!low.matches)start()}
+tabs.forEach((b,i)=>b.onclick=()=>select(i))
+button.onclick=()=>running?stop():start()
+document.querySelector('#reset').onclick=()=>{pos=0;start()}
+slide.oninput=()=>{pos=Number(slide.value);stop();draw()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+select(0)
+</script></html>
