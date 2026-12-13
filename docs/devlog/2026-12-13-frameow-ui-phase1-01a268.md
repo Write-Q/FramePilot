@@ -72,3 +72,5 @@
 ### 资料库改为同窗口导航
 
 用户反馈「为什么要在新窗口创建界面」。原因是旧资料库页原为独立页面，历史入口用 `target="_blank"` 打开；本次已接入共享外壳与同一项目上下文，继续新开窗口会割裂阶段导航。已把顶栏「资料库」、剧本页「项目资料」和右栏「检索资料与提问」改为当前窗口跳转，页面地址与深链接 `/static/data.html?project=…` 保持不变。`tests/data-workbench.cjs` 相应改为同窗口断言并复跑：pgvector 临时库下 **1 passed**；`studio-ui` 14/14 通过。浏览器实测点击「资料库」无新开页面，URL 变为同源数据页。
+
+用户再次反馈「一点资料库还会跳新窗口」，核对服务端已无 `_blank`，判断为旧标签页/浏览器缓存继续使用旧 `studio-ui.js`。补充两项防缓存措施：`app/main.py` 为页面返回 `Cache-Control: no-store`、`/static/*` 返回 `no-cache`；七个页面 HTML 的 CSS/JS 引用统一加 `?v=20261213b`。重启 8000/8011 后实测：首页 `no-store`、静态资源 `no-cache`、页面引用均带版本号；浏览器子集回归（writer/storyboard/media/editing 共 7 项）通过。此后修改外壳无需用户强制刷新。

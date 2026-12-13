@@ -42,6 +42,18 @@ def create_app(*, database_url=None, provider=None, storyboard_provider=None, re
     app.include_router(make_router(settings=data_settings, planner=data_planner))
     app.mount('/static', StaticFiles(directory=static), name='static')
 
+    # 本地界面升级频繁，避免浏览器用启发式缓存继续使用旧外壳：
+    # HTML 页面不缓存，静态资源每次协商（内容变化时按 ETag 返回新文件）。
+    @app.middleware('http')
+    async def frameow_cache_control(request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+        if path in ('/', '/storyboard', '/editing', '/settings', '/tasks', '/play'):
+            response.headers['Cache-Control'] = 'no-store'
+        elif path.startswith('/static/'):
+            response.headers['Cache-Control'] = 'no-cache'
+        return response
+
     # 将业务异常映射为 HTTP 状态码；模型流程失败由服务层保存为项目状态。
     def invoke(operation):
         try:

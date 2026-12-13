@@ -171,6 +171,12 @@ node --test --experimental-test-isolation=none tests\editing-ux.test.cjs
 - `tests/data-workbench.cjs` 更新为同窗口断言，在 pgvector 临时库下 **1 passed**；`studio-ui.test.cjs` 14/14 通过。
 - 资料库依赖集成数据服务：请按 README 用 `python -m scripts.start_data` 启动 8011；只用 8000 旧业务库时资料库接口会如实提示检查迁移状态。
 
+修复后仍有用户反馈「还会跳新窗口」。核对服务端返回的 `studio-ui.js` / 页面 DOM 已无 `_blank`，判断为旧标签页或浏览器缓存继续执行旧脚本。已进一步加固：
+
+- 页面响应 `Cache-Control: no-store`，`/static/*` 响应 `no-cache`（`app/main.py` 中间件）；
+- 七个 HTML 的 CSS/JS 引用统一带 `?v=20261213b` 版本号；
+- 重启服务后实测首页 `no-store`、静态资源 `no-cache`、HTML 引用全部带版本号；浏览器回归子集 7 passed。
+
 其余页面与修复前截图不受影响。
 
 ## 5　风险与已知问题
