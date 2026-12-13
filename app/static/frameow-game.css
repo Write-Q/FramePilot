@@ -1,0 +1,169 @@
+/* 帧喵 Frameow · 互动故事页（/play）皮肤
+   沉浸式两栏故事卡：左画面 / 右文本与选项；顶部品牌条由 Frameow.chrome.mount 提供。
+   开局、行动、判定、存档、分支、重试、导出流程仍由 game.js 负责，这里只改表现层。
+   颜色全部来自 frameow.css 的主题令牌。 */
+
+/* ---------- 1. 顶栏与页面 ---------- */
+.game-page{background:var(--fw-bg);color:var(--fw-ink)}
+.game-page.fw-has-chrome>header:not(.fw-topbar){display:none}
+.game-page .fw-topbar{padding:0 22px;gap:12px;flex-wrap:nowrap}
+.game-page .game-top-action{display:inline-flex;align-items:center;gap:7px;height:38px;min-width:38px;padding:0 12px;border:1px solid var(--fw-line);border-radius:10px;background:var(--fw-paper);color:var(--fw-ink);font:inherit;font-size:12.5px;font-weight:650;white-space:nowrap;cursor:pointer;transition:background 160ms ease}
+.game-page .game-top-action:hover{background:var(--fw-hover)}
+.game-page .game-top-action svg{width:17px;height:17px;color:var(--fw-sub);flex:none}
+.game-page main{max-width:1480px;margin:0 auto;padding:20px 24px 34px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}
+.game-page footer{max-width:1480px;margin:0 auto;padding:16px 24px 26px;font-size:11.5px;color:var(--fw-faint);border-top:1px solid var(--fw-line);letter-spacing:.02em}
+
+/* ---------- 2. 左栏：开局与存档 ---------- */
+.game-page .game-rail{display:flex;flex-direction:column;gap:14px;min-width:0;position:sticky;top:calc(72px + 14px);max-height:calc(100dvh - 72px - 42px);overflow:auto;scrollbar-gutter:stable;padding:2px 2px 8px}
+.game-page .game-rail>*{flex:0 0 auto;min-height:0}
+.game-page .rail-intro small{display:block;font-size:10px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--fw-faint)}
+.game-page .rail-intro h2{font-size:26px;font-weight:800;line-height:1.32;margin:6px 0 7px;letter-spacing:-.02em}
+.game-page .rail-intro p{margin:0;font-size:12.5px;line-height:1.8;color:var(--fw-sub)}
+.game-page .rail-card{border:1px solid var(--fw-line);border-radius:16px;background:var(--fw-paper);box-shadow:var(--fw-shadow-soft);padding:14px 15px;min-width:0}
+.game-page #opening{padding:0;overflow:hidden}
+.game-page #opening>summary{display:flex;align-items:center;gap:9px;padding:13px 15px;font-size:13.5px;font-weight:700;color:var(--fw-ink);list-style:none;cursor:pointer}
+.game-page #opening>summary::-webkit-details-marker{display:none}
+.game-page #opening>summary::before{content:"＋";display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:none;border-radius:7px;background:var(--fw-soft);color:var(--fw-pri);font-size:14px;font-weight:600}
+.game-page #opening[open]>summary::before{content:"－"}
+.game-page #opening>summary:hover{background:var(--fw-hover)}
+.game-page #opening>form{padding:2px 15px 15px;border-top:1px solid var(--fw-line)}
+.game-page #new-game label{font-size:11.5px;color:var(--fw-sub);margin:9px 0 4px}
+.game-page #new-game textarea{font-size:13px;padding:8px 10px}
+.game-page #new-game select{font-size:13px}
+.game-page #new-game .check{font-size:12px;margin:9px 0 0}
+.game-page #new-game .note{font-size:11px;margin:12px 0 10px;line-height:1.7}
+.game-page #new-game button[type=submit]{width:100%;min-height:42px;font-size:13px;border-radius:10px}
+.game-page #suggest{width:100%;min-height:36px;font-size:12px;margin:6px 0 2px;border-radius:9px}
+.game-page #candidates{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.game-page .candidate{width:100%;text-align:left;white-space:normal;min-height:38px;padding:7px 10px;border:1px solid var(--fw-line);border-radius:9px;background:var(--fw-mix);color:var(--fw-ink);font:inherit;font-size:12px;font-weight:500;line-height:1.6;overflow-wrap:anywhere;cursor:pointer}
+.game-page .candidate:hover{background:var(--fw-hover)}
+.game-page .rail-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.game-page .rail-card-head h2{font-size:15px;font-weight:750}
+.game-page #reload-list{min-height:32px;padding:3px 10px;font-size:11.5px;border-radius:8px;background:var(--fw-paper);color:var(--fw-ink);border-color:var(--fw-line)}
+.game-page #sessions{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;scrollbar-gutter:stable}
+.game-page #sessions:empty::after{content:"还没有存档。开局后每一步都会自动保存，可在这里继续。";display:block;padding:10px 11px;border:1px dashed var(--fw-line);border-radius:10px;font-size:11.5px;line-height:1.7;color:var(--fw-faint)}
+.game-page .save-item{width:100%;text-align:left;min-height:40px;padding:8px 11px;border:1px solid var(--fw-line);border-radius:10px;background:var(--fw-mix);color:var(--fw-ink);font:inherit;font-size:12.5px;font-weight:600;line-height:1.55;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+.game-page .save-item:hover{background:var(--fw-hover);border-color:color-mix(in srgb,var(--fw-pri) 24%,var(--fw-line))}
+.game-page .save-list .note{font-size:11px;margin:9px 0 0;line-height:1.7}
+.game-page .save-list{transition:box-shadow 240ms ease,border-color 240ms ease}
+.game-page .save-list.is-target{box-shadow:0 0 0 3px var(--fw-soft),var(--fw-shadow-soft);border-color:color-mix(in srgb,var(--fw-pri) 32%,var(--fw-line))}
+
+/* ---------- 3. 故事卡：左画面 / 右文本与选项 ---------- */
+.game-page .story-card{position:relative;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);min-height:min(740px,calc(100dvh - 148px));border:1px solid var(--fw-line);border-radius:20px;background:var(--fw-paper);box-shadow:var(--fw-shadow);min-width:0}
+.game-page main:has(#game[hidden]) .story-card{min-height:min(560px,calc(100dvh - 148px))}
+.game-page .story-visual{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:10px;min-height:280px;padding:22px;border-radius:19px 0 0 19px;overflow:hidden;background:linear-gradient(155deg,var(--fw-soft),var(--fw-mix) 46%,var(--fw-tint));isolation:isolate}
+.game-page .story-visual>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.game-page .story-visual:not(.is-empty)::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,color-mix(in srgb,var(--fw-tool) 3%,transparent) 42%,color-mix(in srgb,var(--fw-tool) 56%,transparent));pointer-events:none}
+.game-page .story-visual-copy{position:relative;z-index:2;padding:14px 16px;border-radius:14px;border:1px solid color-mix(in srgb,var(--fw-line) 80%,transparent);background:color-mix(in srgb,var(--fw-paper) 90%,transparent);backdrop-filter:blur(8px);color:var(--fw-ink)}
+.game-page .story-badge{display:inline-flex;align-items:center;min-height:24px;padding:2px 9px;border-radius:999px;background:var(--fw-soft);color:var(--fw-pri);font-size:10.5px;font-weight:700;letter-spacing:.04em}
+.game-page .story-title{font-size:clamp(21px,2.1vw,29px);font-weight:800;line-height:1.35;margin:9px 0 3px;color:var(--fw-ink);overflow-wrap:anywhere}
+.game-page .story-visual-note{margin:0;font-size:12px;color:var(--fw-sub)}
+.game-page .story-visual-hint{position:relative;z-index:2;margin:0;padding:10px 12px;border-radius:10px;border:1px dashed color-mix(in srgb,var(--fw-pri) 26%,var(--fw-line));background:color-mix(in srgb,var(--fw-paper) 78%,transparent);font-size:11.5px;line-height:1.7;color:var(--fw-sub)}
+.game-page .story-body{display:flex;flex-direction:column;gap:11px;min-width:0;min-height:0;padding:24px 26px 22px;border-radius:0 19px 19px 0;background:var(--fw-paper);max-height:min(740px,calc(100dvh - 148px))}
+.game-page .story-message{margin:0;padding:10px 14px;border-radius:11px;background:var(--fw-mix);border:1px solid var(--fw-line);font-size:12.5px;line-height:1.65;color:var(--fw-sub);white-space:pre-wrap;overflow-wrap:anywhere}
+.game-page .story-message:empty{display:none}
+.game-page main:has(#game[hidden]) .story-body{justify-content:center}
+.game-page #game{display:flex;flex-direction:column;flex:1;min-height:0;gap:10px}
+.game-page .story-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--fw-line)}
+.game-page .story-kicker{display:flex;align-items:baseline;gap:7px}
+.game-page .story-kicker .eyebrow{font-size:10px;letter-spacing:.2em;color:var(--fw-faint)}
+.game-page .story-chapter{font-family:var(--fw-font-mono);font-size:11px;font-weight:600;color:var(--fw-sub);font-variant-numeric:tabular-nums}
+.game-page .toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto}
+.game-page .toolbar label{font-size:11px;color:var(--fw-sub);margin:0}
+.game-page .toolbar select{width:auto;max-width:172px;min-height:34px;padding:4px 28px 4px 9px;font-size:12px;border-radius:9px}
+.game-page .toolbar button{min-height:34px;padding:4px 11px;font-size:12px;border-radius:9px;background:var(--fw-paper);color:var(--fw-ink);border-color:var(--fw-line)}
+.game-page .toolbar button:hover{background:var(--fw-hover)}
+.game-page .toolbar a{display:inline-flex;align-items:center;min-height:34px;padding:4px 11px;border:1px solid var(--fw-line);border-radius:9px;background:var(--fw-paper);color:var(--fw-ink);font-size:12px;font-weight:600;text-decoration:none}
+.game-page .toolbar a:hover{background:var(--fw-hover)}
+.game-page .settings{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.game-page .settings .check{font-size:11.5px;color:var(--fw-sub);margin:0}
+.game-page .settings .check input{width:auto;min-height:0;accent-color:var(--fw-pri)}
+.game-page .settings #budget{margin:0;font-size:11px;color:var(--fw-faint);overflow-wrap:anywhere}
+.game-page #state{margin:0;padding:8px 12px;border-radius:9px;background:var(--fw-mix);border:1px solid var(--fw-line);font-size:11.5px;line-height:1.65;color:var(--fw-sub);overflow-wrap:anywhere}
+.game-page #state:empty{display:none}
+.game-page #history{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;overflow:auto;padding:2px 4px 2px 2px;scrollbar-gutter:stable}
+.game-page .turn{border:1px solid var(--fw-line);border-radius:14px;background:var(--fw-mix);padding:14px 16px;min-width:0}
+.game-page .turn h3{display:flex;align-items:center;gap:7px;font-family:var(--fw-font-mono);font-size:10.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--fw-faint);margin:0 0 8px;overflow-wrap:anywhere}
+.game-page .turn .prose{font-size:16px;line-height:1.95;color:var(--fw-ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.game-page .turn img{display:block;width:100%;max-height:280px;object-fit:contain;border-radius:11px;margin:10px 0 0;background:var(--fw-soft);border:1px solid var(--fw-line)}
+.game-page .turn .image-status{margin:8px 0 0;font-size:11.5px;color:var(--fw-sub)}
+.game-page .roll{margin:8px 0 0;display:inline-block;padding:3px 9px;border-radius:7px;background:var(--fw-tint);color:var(--fw-ref);font-size:11px;font-weight:650;line-height:1.6;overflow-wrap:anywhere}
+.game-page .turn .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.game-page .turn-action{min-height:30px;padding:3px 9px;border:1px solid var(--fw-line);border-radius:8px;background:var(--fw-paper);color:var(--fw-sub);font:inherit;font-size:11px;font-weight:600;cursor:pointer}
+.game-page .turn-action:hover{background:var(--fw-hover);color:var(--fw-ink)}
+.game-page .composer{border-top:1px solid var(--fw-line);padding-top:12px;margin-top:2px;display:flex;flex-direction:column;gap:10px}
+.game-page #choices{counter-reset:choice;display:flex;flex-direction:column;gap:7px}
+.game-page #choices:empty{display:none}
+.game-page .story-choice{counter-increment:choice;display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:10px 13px;border:1px solid var(--fw-line);border-radius:11px;background:var(--fw-paper);color:var(--fw-ink);font:inherit;font-size:13px;font-weight:600;text-align:left;line-height:1.6;overflow-wrap:anywhere;cursor:pointer;transition:background 160ms ease,border-color 160ms ease,transform 160ms ease}
+.game-page .story-choice::before{content:counter(choice,decimal-leading-zero);display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:24px;padding:0 5px;border-radius:6px;background:var(--fw-soft);color:var(--fw-pri);font-family:var(--fw-font-mono);font-size:10.5px;font-weight:700;flex:none}
+.game-page .story-choice::after{content:"↗";margin-left:auto;color:var(--fw-faint);font-size:13px;flex:none}
+.game-page .story-choice:hover{background:var(--fw-soft);border-color:color-mix(in srgb,var(--fw-pri) 28%,var(--fw-line));transform:translateX(2px)}
+.game-page #act label{font-size:11px;color:var(--fw-sub);margin:0 0 5px}
+.game-page .act-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+.game-page #action{margin:0;min-height:52px;max-height:140px;font-size:14px;padding:10px 12px}
+.game-page #act-button{min-width:96px;min-height:52px;border-radius:11px;font-size:13.5px;font-weight:700;padding:0 18px}
+.game-page .recovery{margin:0;padding:12px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--fw-warn) 30%,var(--fw-line));background:var(--fw-warn-soft);display:flex;flex-direction:column;gap:8px}
+.game-page .recovery p{margin:0;font-size:12px;line-height:1.7;color:var(--fw-ink)}
+.game-page .recovery .row{display:flex;gap:8px;flex-wrap:wrap}
+.game-page .recovery button{min-height:38px;font-size:12px;border-radius:9px}
+.game-page .recovery #cancel{background:var(--fw-paper);color:var(--fw-ink);border-color:var(--fw-line)}
+.game-page .story-idle{display:flex;flex-direction:column;gap:7px;padding:6px 2px;max-width:44ch}
+.game-page .story-idle .eyebrow{font-size:10px;letter-spacing:.2em;color:var(--fw-faint)}
+.game-page .story-idle h2{font-size:21px;font-weight:800;margin:0}
+.game-page .story-idle p{font-size:13px;line-height:1.85;color:var(--fw-sub);margin:0}
+.game-page main:has(#game:not([hidden])) .story-idle{display:none}
+
+/* ---------- 4. 响应式 ---------- */
+@media(max-width:1179px){
+  .game-page main{grid-template-columns:minmax(0,1fr);padding:16px 16px 28px;gap:16px}
+  .game-page .game-rail{position:static;max-height:none;overflow:visible;order:0}
+  .game-page main:has(#game:not([hidden])) .story-card{order:1}
+  .game-page main:has(#game:not([hidden])) .game-rail{order:2}
+  .game-page .story-card{min-height:0}
+  .game-page .story-body{max-height:none}
+  .game-page #history{overflow:visible;max-height:none}
+  .game-page footer{padding:14px 16px 24px}
+}
+@media(max-height:820px){
+  .game-page .story-card{min-height:0}
+  .game-page .story-body{max-height:none}
+  .game-page #history{overflow:visible;max-height:none}
+}
+@media(max-width:900px){
+  .game-page .story-card{grid-template-columns:minmax(0,1fr);border-radius:18px}
+  .game-page .story-visual{border-radius:17px 17px 0 0;min-height:232px;padding:14px}
+  .game-page .story-body{border-radius:0 0 17px 17px;padding:18px 16px}
+}
+@media(max-width:560px){
+  .game-page main{padding:12px 10px 22px;gap:12px}
+  .game-page .game-top-action span{display:none}
+  .game-page .game-top-action{width:38px;padding:0;justify-content:center}
+  .game-page .story-body{padding:15px 13px}
+  .game-page .story-visual{min-height:206px;padding:12px}
+  .game-page .story-visual-copy{padding:12px 13px}
+  .game-page .toolbar{margin-left:0;width:100%;gap:6px}
+  .game-page .toolbar select{flex:1;max-width:none}
+  .game-page .settings{gap:8px}
+  .game-page .act-row{grid-template-columns:minmax(0,1fr)}
+  .game-page #act-button{width:100%;min-height:46px}
+  .game-page .turn{padding:12px 13px}
+  .game-page .turn .prose{font-size:15.5px}
+  .game-page button,.game-page input:not([type=checkbox]),.game-page select,.game-page textarea{min-height:44px}
+  .game-page .story-choice{min-height:46px}
+  .game-page .turn-action,.game-page #reload-list{min-height:36px}
+}
+@media(max-width:400px){
+  .game-page .fw-brand-en{display:none}
+  .game-page .fw-topbar{padding:0 10px;gap:8px}
+  .game-page main{padding:10px 8px 20px}
+  .game-page .rail-card{padding:12px 12px}
+  .game-page #opening>form{padding:2px 12px 13px}
+}
+
+/* ---------- 5. 减少动态效果 ---------- */
+@media(prefers-reduced-motion:reduce){
+  .game-page .game-top-action,.game-page .story-choice,.game-page .save-item,.game-page .candidate,.game-page .turn-action,.game-page .save-list{transition:none!important}
+  .game-page .story-choice:hover{transform:none}
+}
+
+/* 说明：故事卡紧贴顶栏，探头猫会压住顶栏或输入区，因此本页不挂探头装饰（保持画面原色与可读）。 */

@@ -71,7 +71,7 @@
   const roughNotice = () => total()>600000
     ? `本批粗剪共 ${(total()/1000).toFixed(1)} 秒，请先裁切至 600 秒以内再保存。`
     : '已按分镜顺序铺入本批选片。核对后另存时间线新版本。';
-  function changed() { availability(); }
+  function changed() { availability(); renderTimeline(); }
   function numberField(parent, label, item, key, options = {}) {
     const wrap = el('label',label), input = el('input');
     input.type='number'; input.dataset.field=key; input.min=options.min ?? 0; input.step=options.step ?? '.01';
@@ -128,7 +128,7 @@
       const actions=el('div',undefined,'row');actions.append(loop,button('移除音轨',()=>{draft.audio_tracks.splice(index,1);renderDraft();},`移除音轨 ${index+1}`));row.append(fields,actions);$('audio-tracks').append(row);
     });
     $('audio-state').textContent=`已上传 ${data.audio.length} 份音频 · 当前 ${draft.audio_tracks.length} / 4 条音轨`;
-    renderLocalClips();availability();
+    renderLocalClips();renderTimeline();openSettingsFold();availability();
   }
   function renderLocalClips() {
     $('local-clips').replaceChildren();
@@ -145,6 +145,137 @@
     if(!data.local_clips.length)$('local-clips').append(el('p','尚未上传本地视频。','empty'));
     $('local-state').textContent=`已保存 ${data.local_clips.length} 份本地素材 · 上传不自动加入时间线`;
   }
+  /* ---------- 时间线轨道观感 ----------
+     只按真实草稿数据绘制片段/字幕/音轨，点击定位到对应编辑项；
+     没有拖拽裁剪接口，因此不做假拖拽，裁切仍由下方参数控件完成。 */
+  let timelineZoom = 1;
+  const reducedMotion = () => {
+    try { return window.Frameow ? window.Frameow.reducedMotion() : matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return true; }
+  };
+  function timelineClock(ms, precise) {
+    const seconds = Math.max(0, Number(ms) || 0) / 1000;
+    const minutes = Math.floor(seconds / 60);
+    const rest = seconds - minutes * 60;
+    const digits = precise ? rest.toFixed(1) : String(Math.round(rest));
+    return `${String(minutes).padStart(2, '0')}:${digits.padStart(precise ? 4 : 2, '0')}`;
+  }
+  function timelineStep(span) {
+    const steps = [100, 250, 500, 1000, 2000, 5000, 10000, 15000, 30000, 60000, 120000];
+    return steps.find(step => span / step <= 5) || 300000;
+  }
+  function timelineTitle(clip) {
+    const source = (data?.selected_clips || []).find(item => item.run_id === clip.run_id) || (data?.local_clips || []).find(item => item.run_id === clip.run_id);
+    const previous = data?.timeline?.manifest?.clips?.find(item => item.run_id === clip.run_id);
+    return source?.shot_key || previous?.shot_key || `素材 ${clip.run_id}`;
+  }
+  function revealTimelineTarget(target) {
+    if (!target) return;
+    const details = target.closest('details');
+    if (details) details.open = true;
+    target.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    const control = target.querySelector('input:not([type=file]),textarea,select,button');
+    if (control) { try { control.focus({ preventScroll: true }); } catch (_) {} }
+  }
+  function timelineRow(label, track, build) {
+    const row = el('div', undefined, 'tl-row'); row.dataset.track = track;
+    row.append(el('span', label, 'tl-label'));
+    const lane = el('div', undefined, 'tl-lane'); row.append(lane);
+    build(lane);
+    return row;
+  }
+  function segmentStyle(segment, start, length, span) {
+    segment.style.left = (Math.max(0, Math.min(start, span)) / span * 100) + '%';
+    segment.style.width = Math.max(length / span * 100, 1.6) + '%';
+  }
+  function renderTimeline() {
+    const ruler = $('timeline-ruler'), tracks = $('timeline-tracks');
+    if (!ruler || !tracks) return;
+    const canvas = $('timeline-canvas');
+    if (canvas) {
+      canvas.style.setProperty('--tl-zoom', String(timelineZoom));
+      canvas.style.minWidth = timelineZoom > 1.01 ? `calc(100% * ${timelineZoom.toFixed(2)})` : '';
+    }
+    const zoomLabel = $('timeline-zoom-label');
+    if (zoomLabel) zoomLabel.textContent = Math.round(timelineZoom * 100) + '%';
+    const note = $('timeline-note');
+    if (!draft) {
+      ruler.replaceChildren(); tracks.replaceChildren();
+      if (note) note.textContent = '读取分镜与时间线后显示轨道。';
+      return;
+    }
+    const span = Math.max(total(), 1);
+    const step = timelineStep(span), precise = step < 1000;
+    const rulerRow = el('div', undefined, 'tl-row tl-ruler-row');
+    rulerRow.append(el('span', '时间', 'tl-label'));
+    const rulerLane = el('div', undefined, 'tl-lane'); rulerRow.append(rulerLane);
+    for (let mark = 0; mark <= span; mark += step) {
+      const tick = el('span', undefined, 'tl-tick');
+      tick.style.left = (mark / span * 100) + '%';
+      tick.append(el('span', timelineClock(mark, precise), 'tl-tick-label'));
+      rulerLane.append(tick);
+    }
+    ruler.replaceChildren(rulerRow);
+    const clips = draft.clips || [], subtitles = draft.subtitles || [], audioTracks = draft.audio_tracks || [];
+    tracks.replaceChildren(
+      timelineRow('视频', 'video', lane => {
+        let cursor = 0;
+        clips.forEach((clip, index) => {
+          const duration = Math.max(0, Number(clip.end_ms) - Number(clip.start_ms));
+          const title = timelineTitle(clip);
+          const segment = el('button', undefined, 'tl-seg tl-seg--clip'); segment.type = 'button';
+          segmentStyle(segment, cursor, duration, span);
+          segment.append(el('span', `${String(index + 1).padStart(2, '0')} ${title}`, 'tl-seg-text'));
+          segment.title = `${title} · ${(duration / 1000).toFixed(2)} 秒（${timelineClock(clip.start_ms)} → ${timelineClock(clip.end_ms)}）`;
+          segment.setAttribute('aria-label', `定位到镜头 ${index + 1} ${title} 的裁切参数`);
+          segment.addEventListener('click', () => revealTimelineTarget($('clips')?.querySelectorAll('.clip')[index]));
+          lane.append(segment); cursor += duration;
+        });
+        if (!clips.length) lane.append(el('p', '尚无镜头。', 'tl-empty'));
+      }),
+      timelineRow('字幕', 'subtitle', lane => {
+        subtitles.forEach((item, index) => {
+          const start = Math.max(0, Math.min(Number(item.start_ms) || 0, span));
+          const end = Math.max(start, Math.min(Number(item.end_ms) || start, span));
+          const segment = el('button', undefined, 'tl-seg tl-seg--subtitle'); segment.type = 'button';
+          segmentStyle(segment, start, end - start, span);
+          segment.append(el('span', item.text || `字幕 ${index + 1}`, 'tl-seg-text'));
+          segment.setAttribute('aria-label', `定位到字幕 ${index + 1}`);
+          segment.addEventListener('click', () => revealTimelineTarget($('subtitles')?.querySelectorAll('.subtitle')[index]));
+          lane.append(segment);
+        });
+        if (!subtitles.length) lane.append(el('p', '尚未添加字幕。', 'tl-empty'));
+      }),
+      timelineRow('音乐', 'audio', lane => {
+        audioTracks.forEach((item, index) => {
+          const asset = (data?.audio || []).find(entry => entry.id === item.asset_id);
+          const offset = Math.max(0, Math.min(Number(item.offset_ms) || 0, span));
+          const available = Number(asset?.duration_ms) || 0;
+          const end = item.loop ? span : Math.min(span, offset + (available || span - offset));
+          const segment = el('button', undefined, 'tl-seg tl-seg--audio'); segment.type = 'button';
+          segmentStyle(segment, offset, Math.max(end - offset, 0), span);
+          segment.append(el('span', asset?.filename || `音轨 ${index + 1}`, 'tl-seg-text'));
+          segment.title = `进入 ${timelineClock(offset)} · 音量 ${Number(item.gain).toFixed(2)}${item.loop ? ' · 循环至片尾' : ''}`;
+          segment.setAttribute('aria-label', `定位到音轨 ${index + 1}`);
+          segment.addEventListener('click', () => revealTimelineTarget($('audio-tracks')?.querySelectorAll('.audio-track')[index]));
+          lane.append(segment);
+        });
+        if (!audioTracks.length) lane.append(el('p', '尚未添加音轨。', 'tl-empty'));
+      })
+    );
+    if (note) note.textContent = `共 ${timelineClock(total())} · ${clips.length} 镜 · ${subtitles.length} 条字幕 · ${audioTracks.length} 条音轨 · 缩放 ${Math.round(timelineZoom * 100)}%`;
+  }
+  /* 输出设置与版本默认展开，符合设计稿左栏信息；折叠结构仍可手动收起。 */
+  function openSettingsFold() {
+    const preset = document.getElementById('preset');
+    const details = preset?.closest('details.studio-tools');
+    if (details && !details.open) details.open = true;
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { openSettingsFold(); if (data) renderExports(); });
+  else window.setTimeout(() => { openSettingsFold(); if (data) renderExports(); }, 0);
+  const zoomTimeline = value => { timelineZoom = Math.max(.75, Math.min(4, value)); renderTimeline(); };
+  $('timeline-zoom-in')?.addEventListener('click', () => zoomTimeline(timelineZoom * 1.25));
+  $('timeline-zoom-out')?.addEventListener('click', () => zoomTimeline(timelineZoom / 1.25));
+  $('timeline-zoom-fit')?.addEventListener('click', () => zoomTimeline(1));
   function selectionDraft() { return {preset:'landscape',clips:data.selected_clips.map(x=>({run_id:x.run_id,start_ms:0,end_ms:x.duration_ms,gain:1})),subtitles:[],audio_tracks:[]}; }
   function validate() {
     if(!draft.clips.length || draft.clips.length>30)throw Error('请选择 1 至 30 个镜头。');
@@ -273,7 +404,7 @@
     getContext(){return {stage:'editing',project_id:project,storyboard_id:board,workspace_dirty:dirty(),project_label:'后期项目',version_label:data?.timeline?'时间线 V'+data.timeline.version:'尚无时间线',save_label:dirty()?'有未保存修改':'已保存',context_label:data?.timeline?'时间线 V'+data.timeline.version:'后期制作'};},
     async refresh(){if(dirty())throw Error('时间线有未保存修改，请先处理后重新读取。');await load();}
   };
-  availability();
+  availability();renderTimeline();
   $('identity').textContent=project&&board?`项目 ${project} / 分镜 ${board}`:'缺少项目或分镜编号';
   if(project&&board){$('back').href=`/storyboard?project=${encodeURIComponent(project)}&board=${encodeURIComponent(board)}`;try{const stored=JSON.parse(localStorage.getItem(pendingKey)||'null');if(stored&&Number.isInteger(stored.expected_version)&&typeof stored.idempotency_key==='string')pending=stored;}catch{showError(Error('无法读取上一次导出请求；请检查浏览器本地存储。'));}work(()=>load());}
   else{showError(Error('请从分镜工作台进入后期，或在地址中提供 project 和 board。'));$('refresh').disabled=true;}

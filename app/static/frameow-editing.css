@@ -1,0 +1,242 @@
+/* 帧喵 Frameow · 剪辑页（/editing）皮肤
+   只改表现层：左栏素材/输出设置与版本，中栏成片预览 + 时间线轨道观感，右栏确认与导出。
+   表单 ID、字幕/音轨/导出/人工验收流程仍由 editing.js 负责；时间线轨道按真实草稿数据渲染，
+   不实现拖拽裁剪（无对应接口，明确暂缓）。颜色全部来自 frameow.css 的主题令牌。 */
+
+/* ---------- 0. 共享外壳上的页面画布 ---------- */
+.studio-mounted #studio-workspace{padding:20px 24px 40px}
+.studio-mounted .studio-workspace-heading{padding:0 0 12px;margin:0 0 14px}
+.studio-mounted .studio-workspace-heading h1{font-size:21px;font-weight:800;letter-spacing:-.02em}
+.studio-mounted .studio-workspace-heading p{font-size:12px;color:var(--fw-sub)}
+#studio-workspace main.studio-stage-editing{max-width:1460px;margin:0 auto;padding:0;display:flex;flex-direction:column;gap:14px;min-width:0}
+#studio-workspace main.studio-stage-editing *{box-sizing:border-box}
+
+.studio-stage-editing .eyebrow{display:block;font-size:10.5px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--fw-faint);line-height:1.4}
+.studio-stage-editing h2{font-family:var(--fw-font-display);color:var(--fw-ink);letter-spacing:-.01em}
+.studio-stage-editing .hint{font-size:12px;line-height:1.75;color:var(--fw-sub)}
+.studio-stage-editing .status{font-size:12.5px;color:var(--fw-sub)}
+.studio-stage-editing [hidden]{display:none!important}
+
+/* ---------- 1. 三栏 / 单栏布局 ---------- */
+#studio-workspace main.studio-stage-editing .edit-rail{display:flex;flex-direction:column;gap:12px;min-width:0;order:3}
+#studio-workspace main.studio-stage-editing .workspace{display:flex;flex-direction:column;gap:14px;min-width:0;order:1}
+#studio-workspace main.studio-stage-editing .edit-inspector{min-width:0;order:2}
+@media(min-width:1440px){
+  #studio-workspace main.studio-stage-editing{display:grid;grid-template-columns:214px minmax(0,1fr) 248px;grid-template-areas:"rail work insp";gap:14px;align-items:start}
+  #studio-workspace main.studio-stage-editing .edit-rail{grid-area:rail;position:sticky;top:0;align-self:start;max-height:calc(100dvh - 150px);overflow:auto;scrollbar-gutter:stable;padding-right:2px;order:0}
+  #studio-workspace main.studio-stage-editing .workspace{grid-area:work;order:0}
+  #studio-workspace main.studio-stage-editing .edit-inspector{grid-area:insp;position:sticky;top:0;align-self:start;order:0}
+}
+
+/* ---------- 2. 左栏：素材 + 输出设置与版本 ---------- */
+.studio-stage-editing .rail-card{border:1px solid var(--fw-line);border-radius:16px;background:var(--fw-paper);box-shadow:var(--fw-shadow-soft);padding:15px 15px 13px;min-width:0}
+.studio-stage-editing .rail-head{display:flex;flex-direction:column;gap:3px;margin-bottom:4px}
+.studio-stage-editing .rail-head h2{font-size:16px;font-weight:750;margin:0}
+.studio-stage-editing .rail-card .hint{margin:6px 0}
+.studio-stage-editing .rail-status{margin:8px 0 6px}
+.studio-stage-editing #local-clips{display:flex;flex-direction:column;gap:8px;margin-top:8px;max-height:min(42dvh,340px);overflow:auto;scrollbar-gutter:stable}
+.studio-stage-editing #local-clips .clip{border:1px solid var(--fw-line);border-radius:12px;background:var(--fw-mix);padding:9px 10px;margin:0;min-width:0}
+.studio-stage-editing #local-clips .clip-info{font-size:12.5px;font-weight:700;color:var(--fw-ink);overflow-wrap:anywhere}
+.studio-stage-editing #local-clips .hint{font-size:11px;margin:4px 0}
+.studio-stage-editing #local-clips video{width:100%;max-height:104px;object-fit:cover;border-radius:8px;background:var(--fw-tool);margin:6px 0;display:block}
+.studio-stage-editing #local-clips button{width:100%;min-height:36px;padding:5px 8px;font-size:12px;border-radius:9px;background:var(--fw-pri);color:var(--fw-fg);border-color:var(--fw-pri)}
+.studio-stage-editing #local-clips button.secondary{background:var(--fw-paper);color:var(--fw-ink);border-color:var(--fw-line)}
+.studio-stage-editing #local-clips .empty{padding:14px 10px;margin:2px 0;border:1px dashed var(--fw-line);border-radius:10px;text-align:center;font-size:11.5px;color:var(--fw-faint)}
+
+/* 输出设置与版本：adapter 折叠为 details.studio-tools，保留折叠结构，默认展开见 editing.js */
+.studio-stage-editing .edit-rail details.studio-tools{border:1px solid var(--fw-line);border-radius:16px;background:var(--fw-paper);box-shadow:var(--fw-shadow-soft);margin:0;padding:0;overflow:hidden}
+.studio-stage-editing .edit-rail details.studio-tools>summary{display:flex;align-items:center;gap:9px;padding:13px 14px;font-size:12.5px;font-weight:700;color:var(--fw-ink);list-style:none;cursor:pointer}
+.studio-stage-editing .edit-rail details.studio-tools>summary::-webkit-details-marker{display:none}
+.studio-stage-editing .edit-rail details.studio-tools>summary::before{content:"＋";display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:none;border-radius:7px;background:var(--fw-soft);color:var(--fw-pri);font-size:14px;font-weight:600}
+.studio-stage-editing .edit-rail details.studio-tools[open]>summary::before{content:"－"}
+.studio-stage-editing .edit-rail details.studio-tools>summary:hover{background:var(--fw-hover)}
+.studio-stage-editing .edit-rail details.studio-tools>aside{display:flex;flex-direction:column;gap:12px;padding:2px 14px 14px;border-top:1px solid var(--fw-line)}
+.studio-stage-editing .edit-rail details.studio-tools .panel{border:0;border-radius:0;background:transparent;box-shadow:none;padding:12px 0 0;margin:0}
+.studio-stage-editing .edit-rail details.studio-tools .panel+.panel{border-top:1px solid var(--fw-line)}
+.studio-stage-editing .edit-rail details.studio-tools .panel h2{font-size:15.5px;font-weight:750;margin:3px 0 8px}
+.studio-stage-editing .edit-rail details.studio-tools label{margin:8px 0 4px}
+.studio-stage-editing .edit-rail details.studio-tools .hint{margin:7px 0;font-size:11.5px}
+.studio-stage-editing .edit-rail details.studio-tools .stack{margin-top:10px}
+.studio-stage-editing .edit-rail details.studio-tools .stack button{width:100%;min-height:38px;font-size:12.5px;border-radius:10px}
+.studio-stage-editing .edit-rail details.studio-tools .duration{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:10px 0 2px;padding:9px 0;border-block:1px solid var(--fw-line)}
+.studio-stage-editing .edit-rail details.studio-tools .duration span{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--fw-faint)}
+.studio-stage-editing .edit-rail details.studio-tools .duration strong{font-family:var(--fw-font-mono);font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--fw-ink)}
+.studio-stage-editing .edit-rail details.studio-tools .duration small{font-size:10.5px;color:var(--fw-sub);font-weight:500}
+
+/* ---------- 3. 中栏：状态、预览、时间线、镜头参数 ---------- */
+.studio-stage-editing .workspace>#message{order:1;margin:0;padding:11px 15px;border-radius:12px;background:var(--fw-mix);border:1px solid var(--fw-line);font-size:12.5px;line-height:1.7;color:var(--fw-sub);white-space:pre-wrap;overflow-wrap:anywhere}
+.studio-stage-editing .workspace>#error{order:2;margin:0;padding:13px 15px;border-radius:12px;background:color-mix(in srgb,var(--fw-danger) 8%,var(--fw-paper));border:1px solid color-mix(in srgb,var(--fw-danger) 26%,var(--fw-paper));color:var(--fw-ink);font-size:12.5px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.studio-stage-editing .workspace>#pending-panel{order:3}
+.studio-stage-editing .workspace>#export-preview{order:4}
+.studio-stage-editing .workspace>#edit-timeline{order:5}
+.studio-stage-editing .workspace>section.clips-panel{order:6}
+.studio-stage-editing .workspace>details.studio-tools:has(#local-upload-form){order:7}
+.studio-stage-editing .workspace>details.studio-tools:has(#subtitles){order:8}
+.studio-stage-editing .workspace>details.studio-tools:has(#audio-tracks){order:9}
+.studio-stage-editing .workspace>details.studio-tools:has(#exports){order:10}
+
+.studio-stage-editing .workspace>.panel{border:1px solid var(--fw-line);border-radius:16px;background:var(--fw-paper);box-shadow:var(--fw-shadow-soft);padding:17px 18px;margin:0;min-width:0}
+.studio-stage-editing .workspace>.panel p{overflow-wrap:anywhere}
+.studio-stage-editing .workspace>.panel .section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.studio-stage-editing .workspace>.panel .section-heading h2{font-size:17px;font-weight:750;margin:2px 0 0}
+.studio-stage-editing .workspace>.panel #new-from-batch{margin:4px 0 10px;min-height:34px;font-size:12px;border-radius:9px}
+.studio-stage-editing .workspace>.panel .empty{padding:18px 14px;margin:8px 0 0;border-radius:12px;background:var(--fw-mix);text-align:center;font-size:12.5px}
+
+/* 3.1 成片预览卡（#export-preview 由 studio-adapter 在镜头剪辑前创建） */
+.studio-stage-editing #export-preview{position:relative;margin:0;padding:18px 16px 16px;border:1px solid var(--fw-line);border-radius:18px;background:var(--fw-paper);box-shadow:var(--fw-shadow);min-height:0;min-width:0}
+.studio-stage-editing #export-preview::before{content:"PREVIEW";position:absolute;top:0;left:18px;transform:translateY(-50%);padding:1px 9px;border:1px solid var(--fw-line);border-radius:7px;background:var(--fw-paper);font-size:9px;font-weight:700;letter-spacing:.18em;color:var(--fw-faint);pointer-events:none}
+.studio-stage-editing #export-preview .empty{margin:2px 0 0;padding:clamp(48px,14dvh,110px) 18px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:14px;background:linear-gradient(160deg,var(--fw-soft),var(--fw-mix) 55%,var(--fw-tint));border:1px dashed color-mix(in srgb,var(--fw-pri) 24%,var(--fw-line));font-size:12.5px;line-height:1.8;color:var(--fw-sub)}
+.studio-stage-editing #export-preview p.status{margin:2px 0;font-size:12px;color:var(--fw-sub)}
+.studio-stage-editing #export-preview video{display:block;width:100%;max-height:min(52dvh,460px);object-fit:contain;background:var(--fw-tool);border-radius:14px;margin:10px 0 8px}
+.studio-stage-editing #export-preview a{display:inline-flex;align-items:center;min-height:34px;font-size:12.5px;font-weight:600;color:var(--fw-pri)}
+
+/* 3.2 时间线轨道观感（由 editing.js 按真实草稿渲染；不可拖拽，明确暂缓） */
+.studio-stage-editing .workspace>.panel.edit-timeline{padding:16px 18px 12px}
+.studio-stage-editing .timeline-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:2px}
+.studio-stage-editing .timeline-head h2{font-size:17px;font-weight:750;margin:2px 0 0}
+.studio-stage-editing .timeline-tools{display:flex;align-items:center;gap:4px}
+.studio-stage-editing .timeline-tool{min-height:30px;min-width:30px;padding:2px 8px;border:1px solid var(--fw-line);border-radius:8px;background:var(--fw-paper);color:var(--fw-ink);font-size:13px;line-height:1.2;font-weight:600}
+.studio-stage-editing .timeline-tool:hover{background:var(--fw-hover)}
+.studio-stage-editing .timeline-tool--fit{font-size:11px;color:var(--fw-sub)}
+.studio-stage-editing .timeline-zoom{min-width:40px;text-align:center;font-family:var(--fw-font-mono);font-size:10.5px;color:var(--fw-sub);font-variant-numeric:tabular-nums}
+.studio-stage-editing .timeline-scroll{overflow:auto;padding:6px 0 8px;scrollbar-gutter:stable;border-radius:10px}
+.studio-stage-editing .timeline-canvas{--tl-label:52px;--tl-zoom:1;min-width:100%}
+.studio-stage-editing .timeline-ruler{min-height:22px}
+.studio-stage-editing .tl-row{display:flex;align-items:stretch;min-width:0}
+.studio-stage-editing .tl-row+.tl-row{margin-top:6px}
+.studio-stage-editing .tl-label{flex:0 0 var(--tl-label);display:flex;align-items:center;gap:4px;padding-right:7px;font-size:11px;font-weight:700;color:var(--fw-sub);white-space:nowrap}
+.studio-stage-editing .tl-label::before{content:"";width:3px;height:12px;border-radius:2px;background:var(--fw-faint);flex:none}
+.studio-stage-editing .tl-row[data-track=video] .tl-label::before{background:var(--fw-pri)}
+.studio-stage-editing .tl-row[data-track=subtitle] .tl-label::before{background:var(--fw-ref)}
+.studio-stage-editing .tl-row[data-track=audio] .tl-label::before{background:var(--fw-sound)}
+.studio-stage-editing .tl-lane{position:relative;flex:1 1 auto;min-width:0;height:32px;border-radius:8px;background:var(--fw-mix);border:1px solid var(--fw-line)}
+.studio-stage-editing .tl-ruler-row .tl-lane{height:22px;background:transparent;border:0;border-bottom:1px solid var(--fw-line);border-radius:0;margin-bottom:2px}
+.studio-stage-editing .tl-tick{position:absolute;top:0;bottom:0;width:1px;background:var(--fw-line)}
+.studio-stage-editing .tl-tick-label{position:absolute;left:0;top:1px;transform:translateX(-50%);padding:0 3px;border-radius:4px;background:var(--fw-paper);font-family:var(--fw-font-mono);font-size:9px;line-height:1.5;color:var(--fw-sub);white-space:nowrap;font-variant-numeric:tabular-nums}
+.studio-stage-editing .tl-tick:first-child .tl-tick-label{transform:none}
+.studio-stage-editing .tl-tick:last-child .tl-tick-label{transform:translateX(-100%)}
+.studio-stage-editing .tl-seg{position:absolute;top:3px;bottom:3px;display:flex;align-items:center;gap:5px;min-width:3px;padding:0 8px;border:1px solid var(--fw-line);border-radius:6px;font-size:11px;font-weight:650;line-height:1.2;text-align:left;overflow:hidden;cursor:pointer;transition:filter 160ms ease,transform 160ms ease}
+.studio-stage-editing .tl-seg:hover{filter:brightness(.97)}
+.studio-stage-editing .tl-seg:focus-visible{outline:2px solid var(--fw-focus);outline-offset:1px;z-index:2}
+.studio-stage-editing .tl-seg-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.studio-stage-editing .tl-seg--clip{background:var(--fw-soft);border-color:color-mix(in srgb,var(--fw-pri) 26%,var(--fw-line));color:var(--fw-pri)}
+.studio-stage-editing .tl-seg--subtitle{background:var(--fw-tint);border-color:color-mix(in srgb,var(--fw-ref) 24%,var(--fw-line));color:var(--fw-ref)}
+.studio-stage-editing .tl-seg--audio{background:var(--fw-audio);border-color:color-mix(in srgb,var(--fw-sound) 26%,var(--fw-line));color:var(--fw-sound)}
+.studio-stage-editing .tl-seg--audio .tl-seg-text::before{content:"♪ ";font-weight:700}
+.studio-stage-editing .tl-empty{position:absolute;inset:0;margin:0;display:flex;align-items:center;padding:0 10px;font-size:11px;color:var(--fw-faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.studio-stage-editing .timeline-note{margin:2px 0 0;min-height:16px;font-size:11px;color:var(--fw-faint);font-variant-numeric:tabular-nums}
+.studio-stage-editing .timeline-tracks:empty::after{content:"读取分镜与时间线后显示轨道。";display:block;padding:10px 2px;font-size:11.5px;color:var(--fw-faint)}
+
+/* 3.3 镜头剪辑（#clips 由 editing.js 渲染真实控件；不伪造拖拽时间线） */
+.studio-stage-editing #clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:12px}
+.studio-stage-editing #clips .clip{border:1px solid var(--fw-line);border-radius:14px;background:var(--fw-mix);padding:12px 13px;margin:0;min-width:0}
+.studio-stage-editing #clips .clip-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.studio-stage-editing #clips .clip-info{min-width:0;flex:1;overflow-wrap:anywhere}
+.studio-stage-editing #clips .clip-info h3{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;font-size:13.5px;font-weight:700;color:var(--fw-ink);line-height:1.45;overflow-wrap:anywhere}
+.studio-stage-editing #clips .clip-index{font-family:var(--fw-font-mono);font-size:11px;font-weight:700;color:var(--fw-pri);background:var(--fw-soft);border-radius:6px;padding:1px 6px;flex:none}
+.studio-stage-editing #clips .clip-info small{display:block;margin-top:3px;font-size:10.5px;color:var(--fw-sub);overflow-wrap:anywhere}
+.studio-stage-editing #clips .clip-head .row{display:flex;gap:4px;flex-wrap:wrap;flex:none}
+.studio-stage-editing #clips .clip-head button{min-height:30px;padding:2px 8px;font-size:11px;border-radius:7px;background:var(--fw-paper);color:var(--fw-ink);border-color:var(--fw-line)}
+.studio-stage-editing #clips .clip-head button:hover{background:var(--fw-hover)}
+.studio-stage-editing #clips .clip video{display:block;width:100%;max-height:118px;object-fit:cover;border-radius:9px;background:var(--fw-tool);margin:9px 0 2px}
+.studio-stage-editing #clips .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.studio-stage-editing #clips .fields label{font-size:10.5px;color:var(--fw-sub);margin:0}
+.studio-stage-editing #clips .fields input{width:100%;min-width:0;font-variant-numeric:tabular-nums;padding:7px 9px;font-size:13px}
+.studio-stage-editing #clips .fields label:last-child{grid-column:1/-1}
+.studio-stage-editing #clips .empty{grid-column:1/-1}
+
+/* 3.4 生成的字幕 / 音轨 / 导出条目 */
+.studio-stage-editing .subtitle,.studio-stage-editing .audio-track{border-top:1px solid var(--fw-line);padding:12px 0 4px;margin-top:10px;min-width:0}
+.studio-stage-editing .subtitle .fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+.studio-stage-editing .subtitle label{margin:0;font-size:10.5px;color:var(--fw-sub)}
+.studio-stage-editing .subtitle textarea,.studio-stage-editing .subtitle input{font-size:13px}
+.studio-stage-editing .subtitle .fields button,.studio-stage-editing .audio-track .fields button{min-height:34px;font-size:11.5px;border-radius:8px;background:var(--fw-paper);color:var(--fw-ink);border-color:var(--fw-line)}
+.studio-stage-editing .audio-track .fields{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end}
+.studio-stage-editing .audio-track .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.studio-stage-editing .check{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--fw-sub);margin:0}
+.studio-stage-editing .check input{width:auto;min-height:0;accent-color:var(--fw-pri)}
+.studio-stage-editing .export-item{border-top:1px solid var(--fw-line);padding:14px 0 6px;margin:0;overflow-wrap:anywhere}
+.studio-stage-editing .export-item:first-child{border-top:0}
+.studio-stage-editing .export-item h3{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13.5px;font-weight:700;color:var(--fw-ink)}
+.studio-stage-editing .export-item video{display:block;width:100%;max-height:min(46dvh,420px);object-fit:contain;background:var(--fw-tool);border-radius:12px;margin:10px 0}
+.studio-stage-editing .export-item .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.studio-stage-editing .export-item button{min-height:36px;font-size:12px;border-radius:9px}
+.studio-stage-editing .export-item button[aria-pressed=true]{background:var(--fw-soft);color:var(--fw-pri);border-color:color-mix(in srgb,var(--fw-pri) 30%,var(--fw-line))}
+.studio-stage-editing .export-item textarea{margin-top:6px;font-size:13px}
+.studio-stage-editing .export-item details{margin:8px 0;font-size:11.5px}
+
+/* 3.5 折叠工具（studio-adapter 折叠的字幕/音轨/素材库/成片档案；保留折叠结构） */
+.studio-stage-editing .workspace>details.studio-tools{border:1px solid var(--fw-line);border-radius:14px;background:var(--fw-paper);box-shadow:var(--fw-shadow-soft);margin:0;padding:0;overflow:hidden}
+.studio-stage-editing .workspace>details.studio-tools>summary{display:flex;align-items:center;gap:10px;padding:13px 16px;font-size:13.5px;font-weight:700;color:var(--fw-ink);list-style:none;cursor:pointer}
+.studio-stage-editing .workspace>details.studio-tools>summary::-webkit-details-marker{display:none}
+.studio-stage-editing .workspace>details.studio-tools>summary::before{content:"＋";display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex:none;border-radius:7px;background:var(--fw-soft);color:var(--fw-pri);font-size:14px;font-weight:600}
+.studio-stage-editing .workspace>details.studio-tools[open]>summary::before{content:"－"}
+.studio-stage-editing .workspace>details.studio-tools>summary:hover{background:var(--fw-hover)}
+.studio-stage-editing .workspace>details.studio-tools>section{border-top:1px solid var(--fw-line);padding:2px 16px 16px}
+.studio-stage-editing .workspace>details.studio-tools>section .eyebrow,.studio-stage-editing .workspace>details.studio-tools>section .section-heading .eyebrow{display:none}
+.studio-stage-editing .workspace>details.studio-tools>section h2{font-size:15.5px;margin:10px 0 6px}
+.studio-stage-editing .workspace>details.studio-tools>section .section-heading{margin:8px 0 4px}
+.studio-stage-editing .workspace>details.studio-tools>section .upload{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin:10px 0}
+.studio-stage-editing .workspace>details.studio-tools>section .upload label{grid-column:1/-1;margin:0}
+.studio-stage-editing .workspace>details.studio-tools>section .upload button{min-height:38px;font-size:12px;border-radius:9px}
+
+/* ---------- 4. 右栏：成片确认与导出 ---------- */
+.studio-stage-editing .edit-inspector{min-width:0}
+.studio-stage-editing .inspector-card{position:relative;border:1px solid color-mix(in srgb,var(--fw-pri) 18%,var(--fw-line));border-radius:16px;background:var(--fw-paper);box-shadow:var(--fw-shadow);padding:16px 15px 14px}
+.studio-stage-editing .inspector-card::before{content:"";position:absolute;left:15px;right:15px;top:0;height:3px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,var(--fw-pri),var(--fw-ref))}
+.studio-stage-editing .inspector-head .eyebrow{margin-bottom:3px}
+.studio-stage-editing .inspector-head h2{font-size:17px;font-weight:800;margin:0 0 2px}
+.studio-stage-editing .inspector-save{margin:2px 0 0;font-size:11.5px;color:var(--fw-sub);overflow-wrap:anywhere}
+.studio-stage-editing .inspector-list{display:flex;flex-direction:column;gap:9px;margin:13px 0 0;padding:12px 0 0;border-top:1px solid var(--fw-line)}
+.studio-stage-editing .inspector-row dt{font-size:9.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--fw-faint);margin:0 0 2px}
+.studio-stage-editing .inspector-row dd{margin:0;font-size:12px;line-height:1.65;color:var(--fw-ink);overflow-wrap:anywhere}
+.studio-stage-editing .inspector-card .stack{display:grid;gap:8px;margin:13px 0 6px}
+.studio-stage-editing .inspector-card .stack button{width:100%;min-height:42px;font-size:13px;border-radius:10px}
+.studio-stage-editing .inspector-card .hint{font-size:11px;line-height:1.7;margin:8px 0}
+.studio-stage-editing .inspector-back{display:inline-flex;align-items:center;gap:4px;min-height:36px;font-size:12px;font-weight:650;color:var(--fw-pri);text-decoration:none;margin:2px 0 2px}
+.studio-stage-editing .inspector-back::after{content:"↗";font-size:11px}
+.studio-stage-editing .inspector-back:hover{text-decoration:underline}
+
+/* 折叠工具内的通用表单（字幕/音轨/素材库/档案） */
+.studio-stage-editing details.studio-tools .upload label{font-size:11px;color:var(--fw-sub);margin:0 0 4px}
+.studio-stage-editing details.studio-tools .upload input[type=file]{font-size:11.5px;padding:7px 8px}
+.studio-stage-editing details.studio-tools button.secondary{background:var(--fw-paper);color:var(--fw-ink);border-color:var(--fw-line)}
+.studio-stage-editing details.studio-tools label{font-size:11px;color:var(--fw-sub);margin:8px 0 4px}
+.studio-stage-editing details.studio-tools input,.studio-stage-editing details.studio-tools select,.studio-stage-editing details.studio-tools textarea{padding:7px 9px;font-size:13px;border-radius:8px}
+
+/* ---------- 5. 响应式 ---------- */
+@media(max-width:1199px){
+  .studio-mounted #studio-workspace{padding:16px 16px 32px}
+}
+@media(max-width:767px){
+  .studio-mounted #studio-workspace{padding:12px 10px 26px}
+  .studio-mounted .studio-workspace-heading{padding-bottom:9px;margin-bottom:11px}
+  .studio-mounted .studio-workspace-heading h1{font-size:19px}
+  #studio-workspace main.studio-stage-editing{gap:12px}
+  #studio-workspace main.studio-stage-editing .workspace{gap:11px}
+  .studio-stage-editing .workspace>.panel{padding:14px 13px;border-radius:14px}
+  .studio-stage-editing .workspace>.panel.edit-timeline{padding:13px 13px 10px}
+  .studio-stage-editing .workspace>#export-preview{padding:13px;border-radius:15px}
+  .studio-stage-editing .workspace>#export-preview .empty{padding:44px 14px}
+  .studio-stage-editing #clips{grid-template-columns:minmax(0,1fr)}
+  .studio-stage-editing .subtitle .fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .studio-stage-editing .subtitle .fields button{grid-column:1/-1}
+  .studio-stage-editing .audio-track .fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .studio-stage-editing .audio-track .fields>label:first-child{grid-column:1/-1}
+  .studio-stage-editing .workspace>details.studio-tools>section .upload{grid-template-columns:minmax(0,1fr)}
+  .studio-stage-editing .workspace>details.studio-tools>section .upload label{grid-column:auto}
+  .studio-stage-editing .inspector-card{padding:14px 13px}
+  .studio-stage-editing .rail-card{padding:13px 13px 11px}
+  .studio-stage-editing button,.studio-stage-editing input:not([type=file]),.studio-stage-editing select,.studio-stage-editing textarea{min-height:44px}
+  .studio-stage-editing .timeline-tool,.studio-stage-editing #clips .clip-head button,.studio-stage-editing .tl-seg{min-height:32px}
+  .studio-stage-editing .tl-seg{min-height:0}
+}
+@media(max-width:400px){
+  .studio-stage-editing .workspace>details.studio-tools>section,.studio-stage-editing .workspace>details.studio-tools>summary{padding-left:12px;padding-right:12px}
+  .studio-stage-editing .timeline-head{gap:6px}
+}
+
+/* ---------- 6. 减少动态效果 ---------- */
+@media(prefers-reduced-motion:reduce){
+  .studio-stage-editing .tl-seg,.studio-stage-editing .timeline-tool,.studio-stage-editing button{transition:none!important}
+}

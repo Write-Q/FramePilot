@@ -44,6 +44,11 @@ async function fixture(t, overrides={}, search='') {
   });
   await page.goto('http://localhost/editing?project=p&board=b'+search);
   await page.waitForFunction(()=>document.querySelector('#source-state').textContent.includes('已确认'));
+  // 当前共享外壳在窄屏先显示助手页签，页面内容折叠在 studio-tools 中；测试先展开工作区，
+  // 与 data-workbench / writer-ux 的做法一致，不改变任何业务断言。
+  const workspaceTab=page.getByRole('button',{name:'工作区',exact:true});
+  if(await workspaceTab.isVisible())await workspaceTab.click();
+  await page.evaluate(()=>document.querySelectorAll('main details.studio-tools').forEach(node=>node.open=true));
   return {page,state,calls,setLoseLocal:()=>loseLocal=true,setConflict:()=>conflict=true,setLoseExport:()=>loseExport=true,setExportConflict:()=>exportConflict=true};
 }
 
@@ -135,10 +140,10 @@ test('过期来源、版本冲突和渲染成功后人工验收分离',async t=>
   assert.equal(await page.locator('#save').isDisabled(),true);
   state.source_current=true;state.timeline={version:1,source_version:2,applicable:true,content:{preset:'landscape',clips:[{run_id:'a',start_ms:0,end_ms:4000,gain:1}],subtitles:[],audio_tracks:[]}};
   state.exports=[{id:'e',status:'succeeded',timeline_version:1,media_url:root+'/exports/e/media'}];
-  await page.locator('#refresh').click();await page.locator('#exports video').waitFor();
-  assert.equal(await page.locator('#exports video').getAttribute('controls'),'');
+  await page.locator('#refresh').click();await page.locator('#export-preview video').waitFor();
+  assert.equal(await page.locator('#export-preview video').getAttribute('controls'),'');
   assert.match(await page.locator('#exports').textContent(),/未人工验收/);
-  await page.getByLabel('成片验收意见').fill('已人工检查声音和字幕');
+  await page.getByLabel(/^验收时间线/).fill('已人工检查声音和字幕');
   await page.getByRole('button',{name:'记录人工验收'}).click();
   await page.waitForFunction(()=>document.querySelector('#exports').textContent.includes('已人工验收'));
   assert.equal(calls.at(-2)?.body?.comment||calls.find(x=>x.path.endsWith('/accept')).body.comment,'已人工检查声音和字幕');
@@ -184,7 +189,10 @@ test('渲染失败和未知任务只显示真实状态，缺失参数不发送�
   assert.match(await page.locator('#exports').textContent(),/不会自动重新渲染/);
   assert.equal(await page.locator('#exports img,#exports video').count(),0);
   assert.equal(calls.filter(x=>x.method==='POST').length,0);
-  await page.goto('http://localhost/editing');await page.locator('#error').waitFor();
+  await page.goto('http://localhost/editing');
+  const workspaceAgain=page.getByRole('button',{name:'工作区',exact:true});
+  if(await workspaceAgain.isVisible())await workspaceAgain.click();
+  await page.locator('#error').waitFor();
   assert.match(await page.locator('#error').textContent(),/project 和 board/);
   assert.equal(await page.locator('#add-subtitle').isDisabled(),true);
   assert.equal(await page.locator('#save').isDisabled(),true);
