@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>帧知喵见 · Frameow 开屏预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1ede8;color:#191a32;font:14px "Segoe UI","Microsoft YaHei",sans-serif;display:grid;align-content:center;justify-items:center;min-height:100dvh}
+main{width:min(96vw,1320px,calc((100dvh - 156px)*1.77778));min-width:min(94vw,490px)}
+header,footer,nav{display:flex;align-items:center;gap:10px}header{justify-content:space-between;margin:14px 0;flex-wrap:wrap}strong{font-size:17px}
+nav{gap:3px;background:white;padding:4px;border-radius:13px}button{padding:10px 15px;line-height:1.4;font:inherit;background:transparent;border:0;border-radius:10px;cursor:pointer;color:inherit;white-space:nowrap}
+button[aria-pressed=true],#play{background:#191b3b;color:white}
+#screen{border-radius:20px;overflow:hidden;aspect-ratio:16/9;box-shadow:0 7px 24px #20234e09}svg{display:block;width:100%;height:auto}footer{margin:15px 0}input{min-width:20px;flex:1;accent-color:#168988;cursor:pointer}output{font-variant-numeric:tabular-nums;color:#434762;white-space:nowrap}
+@media(max-width:540px){nav{width:100%}nav button{flex:1;padding:9px 5px}footer{gap:5px}button{padding:9px 10px}output{font-size:12px}}
+</style><main>
+<header><strong>帧知喵见　Frameow</strong><nav aria-label="版本"><button aria-pressed="true">浅色完整版</button><button aria-pressed="false">深色完整版</button><button aria-pressed="false">日常短版</button></nav></header>
+<div id="screen" aria-label="品牌开屏动效" role="img"></div>
+<footer><button id="play">暂停</button><button id="reset">重播</button><input type="range" aria-label="播放进度" min="0" step="0.01" max="5.6" value="0"><output>0.0 / 5.6 s</output></footer></main>
+<script>
+const light={ink:'#191b3b',brand:'#191b3b',high:'#2f30eb',accent:'#16c4ab',bg:'#fff9f1',sub:'#535770',faint:'#d5dbfa',white:'#ffffff'}
+const dark={ink:'#f6f6ff',brand:'#fff7ea',high:'#9796ff',accent:'#4fe6cd',bg:'#101226',sub:'#c0c5e3',faint:'#32385b',white:'#fff'}
+const fix=n=>Number(n.toFixed(4)),cl=v=>Math.min(1,Math.max(0,v)),ss=t=>t*t*(3-2*t),go=(t,b,d)=>ss(cl((t-b)/d)),ease=(t,b,d)=>1-(1-cl((t-b)/d))**3,lerp=(a,b,k)=>a+(b-a)*k
+function group(body,trans='',alpha=1,attr=''){return alpha<=0?'':'<g transform="'+trans+'" opacity="'+fix(alpha)+'" '+attr+'>'+body+'</g>'}
+const at=(x,y,z,b,op=1)=>group(b,'translate('+fix(x)+' '+fix(y)+') scale('+fix(z)+')',op)
+const fill=(d,c,att='')=>'<path d="'+d+'" fill="'+c+'" '+att+'/>'
+const stroke=(d,c,w,cap='round',attr='')=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="'+cap+'" stroke-linejoin="round" '+attr+'/>'
+const rect=(x,y,w,h,r,c)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+c+'"/>'
+const disk=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>'
+const sv=(w,h,body,title='帧知喵见 · 帧喵 Frameow',W=w,H=h)=>'<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+title+'">'+body+'</svg>'
+const tr=(words,x,y,size,c,wt=500,space=0,align='start')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+align+'" fill="'+c+'" font-size="'+size+'" font-weight="'+wt+'" letter-spacing="'+space+'" font-family="Segoe UI, Microsoft YaHei, sans-serif">'+words+'</text>'
+function cn(i,c){
+const s=(d,w=9)=>stroke(d,c,w,'butt')
+const corner=(d,w=9)=>stroke(d,c,w,'square')
+switch(i){
+case 0:return s('M10 80V28H36V70Q36 75 31 75H28M23 6V96',8.2)+s('M65 5V33M65 16H95M47 76V35H89V76',9)+s('M68 46V59C68 75 61 84 41 92M69 76L95 93',9.5)
+case 1:return s('M21 5Q18 23 8 36M16 20H52M6 47H53M32 20V44C32 64 27 81 8 93M30 61L52 86',9.6)+s('M62 91V20H91V91M62 82H91',10)
+case 2:return s('M9 86V23H29V79M9 74H29',8.8)+s('M37 22H96M52 6V34M81 6V34',9.7)+s('M42 95V44H91V95M42 88H91M42 66H91M66.5 44V88',8.8)
+case 3:return s('M18 67V13H82V67',10.5)+s('M50 26V45C50 72 38 86 7 92M58 59V81Q58 89 67 89H81Q91 89 91 73',10.5)
+}
+}
+function chinese(p,short=false,mono=false){
+const chars=short?[0,2]:[0,1,2,3]
+return chars.map((k,i)=>at(i*111,0,1,cn(k,!mono&&k%2===0?p.brand:p.ink))).join('')
+}
+function word(c){
+const q=(d,w=8)=>stroke(d,c,w,'butt')
+const line=(d,w=8)=>stroke(d,c,w)
+const ring=(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="13.5" fill="none" stroke="'+c+'" stroke-width="7.7"/>'
+return fill('M1 49V8Q1 3 6 3H34V11H10V23H30V31H10V49Z',c)+q('M39 49V17M39 34Q39 19 54 19',8)+ring(72,32.5)+q('M85.5 16V49',7.7)+q('M99 49V16M99 31C99 14 122 14 122 29V49M122 31C122 14 145 14 145 29V49',7.6)+
+q('M181.5 40C175 51 155.5 48 155.5 33C155.5 14 182 14 182 32H156',7.3)+ring(206,32.5)+
+q('M228 16L237.6 45.3Q238.2 47 239 45.3L248 19L257.1 45.3Q257.9 47 258.5 45.3L268 16',7.7)
+}
+
+const navy='#191934',blue='#303362',ivory='#fff2da',coral='#ff9672',gold='#ffb441',mint='#10beb9'
+function cat(o={}){
+const {look=.58,shut=0,up=1,ear=0,tiny=false,blush=0,rim=false,id=''}=o
+const n='#191832',deep='#0e0d1b',ink='#252548',milk='#ffedd7',pink='#db613c'
+let g=''
+function blend(key,c,d,x=0){
+const k=id+key
+g+='<linearGradient id="'+k+'" x2="'+x+'" y2="1"><stop stop-color="'+c+'"/><stop offset="1" stop-color="'+d+'"/></linearGradient>'
+return 'url(#'+k+')'}
+let fur=blend('coat','#33325c','#14132d',.36),sun=blend('ear','#ffb171','#f07b50'),cream=blend('chin','#fff1dc','#ffe4c9'),band=blend('band','#25dad1','#008898',.76),iris=blend('iris','#ff9d11','#ffd565'),lid=blend('lid','#675067','#2f2949')
+const face='M280 702C298 476 484 276 643 268Q871 248 974 384Q1045 512 1106 482L1077 532L1110 542C1069 790 841 828 841 1015L441 1014Q423 927 253 893L287 880Q198 839 164 852L229 805Q182 797 146 759Q205 762 280 702Z'
+const left='M326 738C127 634 9 436 74 415Q157 380 506 341Z',right='M587 315C694 155 778 33 835 37C905 35 976 252 979 401Z'
+const tie='M421 1005Q421 981 449 985Q627 1002 830 979Q871 973 872 999L875 1042Q871 1056 853 1059L865 1178L813 1131L763 1187L762 1072Q562 1088 439 1060Q420 1057 421 1032Z'
+const border=d=>rim?stroke(d,milk,37):''
+let r=fill(right,n)+fill('M751 276C757 136 804 52 836 52C893 55 962 261 945 354Q857 291 751 276',sun)+fill('M756 277Q787 179 851 137Q791 189 765 278Q816 186 887 182Q817 195 777 281Q845 195 905 223Q847 211 794 278Q858 248 923 277Q861 258 812 288',n)
+let l=fill(left,fur)+fill('M291 686C159 636 27 432 86 426Q177 414 372 501Q310 596 291 686',sun)+fill('M346 501Q216 455 159 515Q216 471 340 510Q223 512 193 580Q231 532 336 524Q264 550 249 623Q274 558 349 539Z',n)
+let b=border(face)+border(tie)+group(border(right),'rotate('+(-ear*.55)+' 836 304)')+group(border(left),'rotate('+ear+' 349 542)')+group(r,'rotate('+(-ear*.55)+' 836 304)')+group(l,'rotate('+ear+' 349 542)')+fill(face,fur)
+b+=fill('M147 759Q228 766 365 596Q297 727 164 764M166 850Q255 796 415 681Q278 807 166 850M290 634Q370 323 647 268Q416 319 290 634', '#373867')
+b+=fill('M648 277C847 262 671 424 812 559C694 572 547 739 577 873L588 840Q589 893 654 1008L801 1004C778 812 987 783 1015 654Q1037 548 975 522L988 515Q937 508 898 517C812 458 930 261 648 277Z',cream)
+b+=fill('M596 887C760 783 897 826 987 716C930 800 780 856 801 996L653 996Z','#f5cfb6')
+function eye(x,y,angle,w,f){
+let k=1-shut,h=61+24*(1-up),z=61+19*(1-up)
+let d='M-150 1Q14 '+(-h*k*1.43)+' 146 10Q9 '+(z*k*1.42)+' -150 1Z'
+let key=id+'eye'+f
+let e=fill('M-186 -30C-70 -152 34 -142 154 -12Q44 -65 -186 -30',lid)
+e+='<defs><clipPath id="'+key+'">'+fill(d,'white')+'</clipPath></defs>'
+e+=group(fill(d,iris)+group(disk((f===2?-1:1)*(23+look*89),-6,49,deep)+disk((f===2?-1:1)*(36+look*89),-17,7,'white'),' ',1,'clip-path="url(#'+key+')"'),' ',k)
+e+=fill('M-234 -7Q-186 9 -140 -10Q0 '+(-h*k*1.7-18*shut)+' 124 -21Q162 11 182 15Q154 12 116 26Q-9 '+(z*k*1.4+12*shut)+' -152 10Q-193 16 -234 -7Z'+d,deep,'fill-rule="evenodd"')
+e+=group(stroke('M-128 -9Q-12 -50 129 1',gold,16),'',shut)
+return group(e,'translate('+x+' '+y+') rotate('+angle+') scale('+w+' 1)')}
+b+=eye(645,550,-6,1,1)+eye(949,481,-28,-.46,2).replace('scale(-0.46 1)','scale(-0.46 0.78)')
+b+=fill('M890 542C886 524 955 505 963 518Q973 525 950 566Q929 547 894 548Z',pink)+fill('M905 538Q921 533 935 545L912 542','#a73e24')
+b+=stroke('M948 562L953 590Q910 633 881 612M953 590Q982 612 992 '+(598-12*up), '#bd4b2f',11)
+if(!tiny){
+b+=stroke('M360 706Q548 618 713 637M284 819Q472 675 690 665M334 856Q502 744 673 704M1008 573Q1108 525 1192 533M1018 598Q1139 558 1218 603M1012 625Q1135 624 1185 678',rim?'#f5cfb6':'#e1ac90',8)
+b+=group(stroke('M726 644l21 -22M752 639l21 -23M779 633l20 -23', '#ff8156',13),'',.8+.2*blush)}
+b+=fill(tie,band)+fill('M738 996Q794 1006 788 1070L762 1073L758 1013Z','#087879')+fill('M750 1000L841 993L853 1151L813 1117L774 1162L773 1019Q773 1004 750 1000','#10bcb8')
+return '<defs>'+g+'</defs>'+group(b,'translate(-3 0) scale(.194)')}
+const posed=(o={},angle=-6)=>group(cat(o),'rotate('+(angle+6)+' 120 120)')
+
+const total=5.6
+const ringOut=(t,b,d)=>Math.sin(Math.PI*cl((t-b)/d))
+function paw(x,y,z){
+let shape=fill('M-38 8C-40 -35 6 -47 29 -22C45 -5 42 26 21 25Q9 32 -2 27Q-17 32 -25 24Q-38 23 -38 8Z',ivory,'stroke="'+navy+'" stroke-width="5"')+stroke('M-25 23Q-30 10 -22 2M-2 26Q-9 11 -1 3M20 23Q15 13 21 5','#dfab8d',3)
+return at(x,y,z,shape)}
+function book(t,p){
+let on=ease(t,0,.53),out=go(t,1.39,.34),a=1-out
+const leaf=fill('M0 15Q-91 -29 -264 -7L-249 171Q-101 156 0 185Z',ivory,'stroke="'+navy+'" stroke-width="6"')+stroke('M0 24Q-105 -4 -250 6','#e9b682',4)+fill('M0 32Q-113 0 -277 13L-260 191Q-131 174 0 204Z',blue,'stroke="'+navy+'" stroke-width="8"')+stroke('M-13 48Q-121 22 -257 30L-245 172Q-130 158 -13 184Z','#887c77',2)
+let b=leaf+group(leaf,'scale(-1 1)')+fill('M104 -2Q121 -16 144 -10L140 111L121 92L102 111Z',mint)
+return group(b,'translate(960 '+(580+39*(1-on)+76*out)+') scale('+(.09+.91*on)+' '+(.55+.45*on-.46*out)+')',on*a)
+}
+function strip(t,p){
+const on=go(t,1.4,.32),off=go(t,2.68,.56),alpha=on*(1-off)
+if(alpha===0)return ''
+let slide=ease(t,1.54,.73),lock=ringOut(t,2.23,.25)
+let l=rect(-1700,-82,3400,164,0,navy)
+for(let i=-6;i<=6;i++){
+const hot=i===0
+let img=rect(0,0,216,116,6,hot?'#ffab73':['#93bfc4','#abadde','#8fc9c3'][Math.abs(i)%3])
+img+=disk(135,42,22,hot?'#ffea97':ivory)+fill('M0 75L43 33L72 60L91 45L135 83L185 37L216 58V116H0Z',hot?'#d26c68':'#577d9b')+fill('M0 82L51 52L106 95L144 61L180 87L216 63V116H0Z',hot?'#834768':blue)+fill('M0 100L32 82L96 105L166 83L178 84L216 75V116H0Z',hot?'#40325c':'#222746')
+for(let j=0;j<6;j++)img+=rect(j*39,-16,16,9,2,p.bg)+rect(j*39,123,16,9,2,p.bg)
+if(hot)img+=stroke('M4 2H212V114H4Z',mint,6,'round','opacity="'+go(t,2.1,.12)+'"')
+l+=at(i*234-108,-58,1,img)
+}
+return group(l,'translate('+(960+580*(1-slide)-8*lock-440*off)+' '+(685+46*(1-on)+7*lock+200*off)+') scale(1 '+(.6+.4*on)+')',alpha)
+}
+function spark(x,y,v,col){
+return group(fill('M0 -36Q4 -3 28 0Q3 4 0 36Q-4 3 -28 0Q-4 -4 0 -36',col),'translate('+x+' '+y+') scale('+v+') rotate('+(v*13)+')',v)}
+function scene(t,p,mini){
+let k=go(t,3.01,.85),up=go(t,.89,.35),peek=ease(t,.11,.53),dip=ringOut(t,2.09,.22),pride=go(t,2.27,.29)-go(t,2.8,.39)
+let shut=go(t,.86,.067)-go(t,.927,.108)+go(t,2.32,.108)-go(t,2.85,.19)
+let look=-.91+1.66*go(t,.61,.16)-1.36*go(t,1.45,.59)+1.19*go(t,2.66,.57)
+let angle=8-14*up+4*ringOut(t,.36,.56)-3*pride-4*ringOut(t,3.13,.76)
+let v=rect(0,0,1920,1080,0,p.bg)
+let x=918-331*k,y=612-281*peek-68*up+14*dip-32*pride+123*k
+let z=2.04+.06*up-.82*k
+let ear=ringOut(t,.68,.2)*9-ringOut(t,.88,.16)*4+ringOut(t,2.56,.28)*7
+if(mini){
+k=go(t,.49,.53);peek=ease(t,0,.31);up=go(t,.12,.37);look=-.41+.99*go(t,.1,.45)
+shut=go(t,.29,.085)-go(t,.44,.13);angle=-6*up-4*ringOut(t,.26,.42)
+x=960-228*k;z=1.63-.33*k;y=350+57*(1-peek)+34*k;ear=0;pride=0
+}
+const head=at(x-120*z,y,z,posed({up,look,shut,ear,blush:pride,rim:p===dark},angle),peek)
+const clip=613+go(t,1.51,.32)*7+go(t,2.77,.35)*380
+v+=mini?head:'<defs><clipPath id="cap"><rect width="1920" height="'+clip+'"/></clipPath></defs>'+group(head,'',1,'clip-path="url(#cap)"')
+if(!mini){
+v+=book(t,p)+strip(t,p)
+let lift=go(t,1.55,.3)-go(t,2.01,.21),left=go(t,.28,.24)*(1-go(t,2.65,.28)),right=go(t,.39,.2)*(1-go(t,1.25,.3))
+if(left>0)v+=paw(777+166*go(t,1.69,.47),582+34*(1-left)+22*go(t,1.4,.44)-59*lift+9*dip+130*go(t,2.66,.33),1.21*left)
+if(right>0)v+=paw(1143,582+28*(1-right),1.21*right)
+v+=spark(1102,615,ringOut(t,2.17,.48),mint)+spark(1141,587,.51*ringOut(t,2.25,.45),gold)
+}
+let n=mini?2:4
+for(let i=0;i<n;i++){
+let a=mini?ease(t,.84+.066*i,.32):ease(t,3.58+.066*i,.47)
+v+=at((mini?925:782)+i*155+46*(1-a),413+18*(1-a),1.41,cn(mini?2*i:i,p.ink),a)
+}
+let w=mini?ease(t,1.02,.33):ease(t,3.98,.57)
+let tx=mini?930:788
+v+=at(tx,584+23*(1-w),mini?1.058:1.38,word(p.ink),w)
+if(!mini){
+let a=go(t,4.19,.36)
+
+v+=group(fill('M0 -13Q0 -17 5 -14L25 -2Q28 0 25 3L5 15Q0 17 0 12Z',mint),'translate('+(1186+16*(1-a))+' 628) scale(.81)',a)
+}
+return sv(1920,1080,v)}
+const splash=(t,p,w=1920,h=1080)=>scene(t,p,false).replace('width="1920" height="1080"','width="'+w+'" height="'+h+'"')
+const quick=(t,p)=>scene(t,p,true)
+
+
+
+
+const stage=document.querySelector('#screen'),slide=document.querySelector('input'),read=document.querySelector('output'),button=document.querySelector('#play'),tabs=document.querySelectorAll('nav button'),low=matchMedia('(prefers-reduced-motion: reduce)')
+let mode=0,pos=0,limit=5.6,last=0,running=false,req
+function draw(){stage.innerHTML=mode===2?quick(pos,light):splash(pos,mode?dark:light);slide.value=pos;read.textContent=pos.toFixed(1)+' / '+limit.toFixed(1)+' s'}
+function stop(){running=false;cancelAnimationFrame(req);button.textContent=pos>=limit?'重播':'播放'}
+function tick(now){pos=Math.min(limit,Math.max(0,(now-last)/1000));draw();if(pos===limit)stop();else req=requestAnimationFrame(tick)}
+function start(){stop();if(pos>=limit)pos=0;last=performance.now()-pos*1000;running=true;button.textContent='暂停';draw();req=requestAnimationFrame(tick)}
+function select(i){mode=i;tabs.forEach((t,j)=>t.setAttribute('aria-pressed',j===i));limit=i===2?1.8:5.6;slide.max=limit;pos=low.matches?limit:0;stop();draw();if(!low.matches)start()}
+tabs.forEach((b,i)=>b.onclick=()=>select(i))
+button.onclick=()=>running?stop():start()
+document.querySelector('#reset').onclick=()=>{pos=0;start()}
+slide.oninput=()=>{pos=Number(slide.value);stop();draw()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+select(0)
+</script></html>
