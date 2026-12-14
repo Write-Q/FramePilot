@@ -82,7 +82,7 @@ window.FramePilotStudio=(()=>{
     const status=node('p','studio-status','连接会话中…');status.id='assistant-status';status.setAttribute('role','status');
     const recovery=node('div','studio-recovery');
     const attachment=node('div','studio-attachment');attachment.hidden=true;
-    const input=node('textarea');input.id='assistant-input';input.rows=3;input.placeholder='告诉助手你想推进什么…';input.setAttribute('aria-label','给制作助手的消息');input.maxLength=8000;input.value=read('composer-draft','',sessionStorage);
+    const input=node('textarea');input.id='assistant-input';input.rows=3;input.placeholder='告诉助手你想推进什么…';input.setAttribute('aria-label','给制作助手的消息');input.maxLength=8000;
     const tools=node('div','studio-composer-tools');
     const modelTools=node('div','studio-model-tools');
     const modelLabel=node('label','studio-control');modelLabel.append(node('span','studio-sr-only','助手模型'));const model=node('select');model.id='assistant-model';model.setAttribute('aria-label','助手模型');modelLabel.append(model);
@@ -99,8 +99,12 @@ window.FramePilotStudio=(()=>{
     document.body.classList.add('studio-mounted');document.body.insertBefore(root,document.body.firstChild);
     root.append(nav,mobile,...(stage==='storyboard'?[work,separator,panel]:[panel,separator,work]));
     work.append(workHeading,workspace);
-    let context={},thread=null,binding=null,epoch=0,busy=false,pending=null,profiles=[],selected='',selection=null,poll=null,disposed=false;
+    let context={},thread=null,binding,epoch=0,busy=false,pending=null,profiles=[],selected='',selection=null,poll=null,disposed=false;
     const knownResults=new Set();
+    // 助手草稿按项目隔离：未绑定项目单独一档，切换前先保存、切换后恢复，避免串到别的项目。
+    const draftKey=pid=>'composer-draft:'+(pid?encodeURIComponent(pid):'unbound');
+    function saveDraftFor(pid){try{write(draftKey(pid),input.value,sessionStorage);}catch{}}
+    function restoreDraftFor(pid){input.value=read(draftKey(pid),'',sessionStorage);fitInput();}
     function fitInput(){input.style.height='auto';input.style.height=Math.max(76,Math.min(180,input.scrollHeight))+'px';}
     let width=Math.max(300,Math.min(560,Number(read('width',360))||360));
     function resize(value){width=Math.max(300,Math.min(560,value));root.style.setProperty('--assistant-width',width+'px');separator.setAttribute('aria-valuenow',String(width));write('width',width);}
@@ -121,7 +125,7 @@ window.FramePilotStudio=(()=>{
     function setNotice(text,type='info'){notice.textContent=text||'';notice.hidden=!text;notice.dataset.type=type;}
     function updateLinks(){const ctx=currentContext();
       if(ctx.project_id){
-        dataStage.href='/static/data.html?project='+encodeURIComponent(ctx.project_id);
+        dataStage.href='/static/data.html?project='+encodeURIComponent(ctx.project_id)+(ctx.storyboard_id?'&board='+encodeURIComponent(ctx.storyboard_id):'');
         if(!dataStage.isConnected)stageNav.append(dataStage);
         tasksLink.href='/tasks?project='+encodeURIComponent(ctx.project_id);tasksLink.hidden=false;
       }else{dataStage.remove();tasksLink.hidden=true;}
@@ -131,7 +135,7 @@ window.FramePilotStudio=(()=>{
     function renderContext(){const ctx=currentContext();scope.replaceChildren(node('span','studio-context-stage',stages[stage]));if(ctx.project_id){const p=node('span','studio-context-detail',ctx.project_label||'项目 '+ctx.project_id);p.title=ctx.project_label||ctx.project_id;scope.append(p);}else scope.append(node('span','studio-context-detail','未绑定项目'));if(ctx.version_label||ctx.source_version||ctx.version)scope.append(node('span','studio-context-detail',ctx.version_label||'V'+(ctx.source_version||ctx.version)));if(ctx.shot_key){const shot=button('镜头 '+ctx.shot_key,()=>options.onNavigateReference?.({project_id:ctx.project_id,storyboard_id:ctx.storyboard_id,shot_key:ctx.shot_key}),'studio-context-reference');scope.append(shot);}workHeading.hidden=![ctx.project_label,ctx.version_label,ctx.save_label,ctx.context_label].some(Boolean);workTitle.textContent=ctx.project_label||stages[stage]+'工作区';workMeta.textContent=[ctx.version_label,ctx.save_label,ctx.context_label].filter(Boolean).join(' · ');updateLinks();}
     function profileSync(){const chosen=profiles.find(p=>p.id+':'+p.version===model.value);selected=model.value;const old=effort.value||read('effort:'+selected,'default',sessionStorage);const values=chosen?.reasoning_options?.length?chosen.reasoning_options:['default'];effort.replaceChildren(...values.map(value=>{const o=node('option','',efforts[value]||value);o.value=value;return o;}));effort.value=values.includes(old)?old:values[0];effort.title=values.length===1?'配置未声明其他思考等级，沿用服务默认':'按模型配置声明显示';syncControls();}
     function syncControls(){if(pending?.kind==='message'&&pending.body.profile){const frozen=pending.body.profile.profile_id+':'+pending.body.profile.version;if(![...model.options].some(o=>o.value===frozen)){const o=node('option','','上次请求的模型 · V'+pending.body.profile.version);o.value=frozen;model.append(o);}model.value=frozen;const frozenEffort=pending.body.reasoning_effort||'default';if(![...effort.options].some(o=>o.value===frozenEffort)){const o=node('option','',efforts[frozenEffort]||frozenEffort);o.value=frozenEffort;effort.append(o);}effort.value=frozenEffort;}const configured=profiles.some(p=>p.id+':'+p.version===model.value);send.disabled=!thread||busy||!!pending||thread.active||!configured||!input.value.trim()||thread.project_id!==projectOf(currentContext());model.disabled=busy||!!pending;effort.disabled=busy||!!pending||!configured||effort.options.length<2;configLink.hidden=profiles.length>0;attachButton.disabled=busy;}
-    model.addEventListener('change',()=>{write('model',model.value,sessionStorage);profileSync();});effort.addEventListener('change',()=>write('effort:'+model.value,effort.value,sessionStorage));input.addEventListener('input',()=>{write('composer-draft',input.value,sessionStorage);fitInput();syncControls();});
+    model.addEventListener('change',()=>{write('model',model.value,sessionStorage);profileSync();});effort.addEventListener('change',()=>write('effort:'+model.value,effort.value,sessionStorage));input.addEventListener('input',()=>{saveDraftFor(binding!==null?binding:projectOf(currentContext()));fitInput();syncControls();});
     let composing=false;input.addEventListener('compositionstart',()=>composing=true);input.addEventListener('compositionend',()=>composing=false);
     input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&!composing&&event.keyCode!==229){event.preventDefault();if(!send.disabled)form.requestSubmit();}});
     form.addEventListener('submit',event=>{event.preventDefault();sendMessage();});
@@ -170,7 +174,7 @@ window.FramePilotStudio=(()=>{
       if(next.project_id!==projectOf(currentContext())){
         const creation=next.proposals.find(p=>p.kind==='writer_create'&&['accepted','succeeded','unknown'].includes(p.status));
         if(projectOf(currentContext())!==null||!next.project_id||thread?.id!==next.id||thread.project_id!==null||!creation)throw new Error('会话属于其他项目，已阻止跨项目读取。');
-        binding=next.project_id;context.project_id=next.project_id;write('unbound-thread',null);write('create:unbound',null);write('thread:'+next.project_id,next.id);
+        saveDraftFor(binding);binding=next.project_id;restoreDraftFor(binding);context.project_id=next.project_id;write('unbound-thread',null);write('create:unbound',null);write('thread:'+next.project_id,next.id);
         const target=new URL(location.href);target.searchParams.set('project',next.project_id);history.replaceState(history.state,'',target.pathname+target.search+target.hash);
         if(['accepted','succeeded'].includes(creation.status))knownResults.add(next.id+':'+creation.id);
         try{await options.onResult?.(creation.result?.stage?creation.result:{project_id:next.project_id,stage:'writer',result:creation.result});}catch(error){setNotice('项目已创建，请重新读取工作区：'+error.message,'error');}
@@ -185,7 +189,10 @@ window.FramePilotStudio=(()=>{
       clearTimeout(poll);if(thread.active&&!disposed)poll=setTimeout(()=>{if(!document.hidden)refresh();},3000);
     }
     async function bind(){
-      const ctx=currentContext(),project=projectOf(ctx),generation=++epoch;binding=project;thread=null;pending=null;knownResults.clear();root.removeAttribute('data-thread');status.textContent='连接会话中…';setNotice('');renderMessages();renderContext();syncControls();
+      const ctx=currentContext(),project=projectOf(ctx),generation=++epoch;
+      if(binding!==undefined && binding!==project){saveDraftFor(binding);}
+      restoreDraftFor(project);
+      binding=project;thread=null;pending=null;knownResults.clear();root.removeAttribute('data-thread');status.textContent='连接会话中…';setNotice('');renderMessages();renderContext();syncControls();
       const requested=new URL(location.href).searchParams.get('thread');let candidate=project?read('thread:'+project):requested||read('unbound-thread');
       try{
         let data=null;
@@ -210,7 +217,7 @@ window.FramePilotStudio=(()=>{
         await apply(data,{decisionId:operation.kind==='decision'?operation.proposalId:null});
         const outcomeUnknown=operation.kind==='message'?thread.messages.slice(-2).some(m=>m.status==='unknown'):thread.proposals.find(p=>p.id===operation.proposalId)?.status==='unknown';
         if(outcomeUnknown){status.textContent='请求结果未知';setNotice('服务已记录请求，但结果尚未确认。请刷新查看状态，或显式重试原请求。','error');return;}
-        savePending(null);if(operation.kind==='message'){if(input.value.trim()===operation.body.text){input.value='';write('composer-draft','',sessionStorage);fitInput();}selection=null;renderAttachment();}status.textContent=thread.active?'助手正在处理，可刷新查看结果':'已连接';renderMessages();syncControls();
+        savePending(null);if(operation.kind==='message'){if(input.value.trim()===operation.body.text){input.value='';saveDraftFor(binding!==null?binding:projectOf(currentContext()));fitInput();}selection=null;renderAttachment();}status.textContent=thread.active?'助手正在处理，可刷新查看结果':'已连接';renderMessages();syncControls();
       }catch(error){if(generation!==epoch)return;status.textContent=error.unknown?'请求结果未知':'请求未完成';setNotice(error.message+(error.unknown?' 请先刷新查看状态，或显式重试原请求。':' 请刷新会话后检查。'),'error');if(!error.unknown){savePending(null);if(error.status===409)await refresh();}}
       finally{if(generation===epoch){busy=false;renderRecovery();renderMessages();syncControls();}}
     }

@@ -158,10 +158,9 @@
   }
 
   function media(theme, scheme, quick) {
-    if (quick && scheme === 'dark') return '';
-    if (theme === 'bamboo' || theme === 'sunset') return '/static/brand/splash/frameow-light.mp4';
+    // 日常短版优先：只有浅色有短版视频，深色短版回退静态标志。
+    if (quick) return scheme === 'dark' ? '' : '/static/brand/splash/frameow-quick.mp4';
     if (scheme === 'dark') return '/static/brand/splash/frameow-dark.mp4';
-    if (quick) return '/static/brand/splash/frameow-quick.mp4';
     return '/static/brand/splash/frameow-light.mp4';
   }
 

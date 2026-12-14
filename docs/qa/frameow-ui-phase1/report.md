@@ -188,6 +188,23 @@ node --test --experimental-test-isolation=none tests\editing-ux.test.cjs
 - 全部动效在 `prefers-reduced-motion` 下关闭。
 - 回归：浏览器子集 7 passed，资料库同窗口用例 1 passed。仍为多页应用，目标页数据按页加载；骨架屏/同文档局部切换可留作后续优化。
 
+### 4.10 复核 REVIEW.md 的 P1/P2（2026-12-14）
+
+用户提交 `.runtime/frameow-check-01a268/REVIEW.md`（约 70/100，先修 P1）。本轮已修复全部 P1、P2：
+
+| 编号 | 修复 | 实测证据 |
+| --- | --- | --- |
+| P1-1 资料库导入被压扁 | 桌面限高列内的卡片改为 `flex:0 0 auto`，由外栏滚动 | 1440/1280 导入卡完整 515px；滚动后提交按钮 top=547 可见可点；`final/20-data-import-1440.png`、`final/20b-data-import-scrolled.png` |
+| P1-2 资料库到剪辑丢 board | 阶段链接与指令面板统一携带 board；editing 只有 project 时列出方案选择/回到创作板并清理加载状态 | 创作板→资料库→剪辑两跳均带 board；只带 project 的剪辑页显示方案选择，无「准备中」；`final/21-editing-board-picker.png`、`final/24-data-no-board-editing.png` |
+| P1-3 助手草稿跨项目串用 | 草稿按项目（含未绑定）分键，切换先保存后恢复 | 真实浏览器 A→未绑定→A→跨阶段均按预期；`studio-ui` 14/14 |
+| P2-4 任务筛选选中态不明 | 筛选按钮加专用 class，脱离通用主按钮规则 | 浅色/夜间主题选中与未选中对比明显；`final/22-tasks-filters.png`、`final/25-tasks-night-filter.png` |
+| P2-5 探头猫被当缩略图 | 缩略图选择器收窄为直接子图 `> img` / `:has(> img)` | 真实缩略图 248px/16:9，探头猫 72px 原比例，390 宽不显示；`final/23-board-peek.png` |
+| P2-6 日常短版不一致 | `boot.js` 先判断 quick，再按深浅主题选完整版 | 竹影绿/落日橙/晴空蓝短版为 `frameow-quick.mp4`，夜幕蓝回退静态标志 |
+
+回归：`scripts.test_local` **566 passed / 5 skipped**；`studio-ui` 14/14、`editing-ux` 12/12；writer/storyboard/media/editing 浏览器子集 7 passed；资料库浏览器用例（pgvector 临时库）1 passed。
+
+未处理（REVIEW 的十页差距，需下一轮按数据模型/接口评估）：创作板只读三栏与平移缩放、双片同步比较、项目首页全局列表、移动端抽屉、任务历史范围。对应记录见 `docs/devlog/2026-12-14-frameow-review-fixes-01a268.md`。
+
 其余页面与修复前截图不受影响。
 
 ## 5　风险与已知问题

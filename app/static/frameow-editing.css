@@ -236,6 +236,16 @@
   .studio-stage-editing .timeline-head{gap:6px}
 }
 
+/* 只有项目、未选择分镜时的方案选择 */
+.studio-stage-editing .board-picker{display:flex;flex-direction:column;gap:12px;padding:20px 22px;margin:16px 0 18px;border:1px solid var(--fw-line);border-radius:var(--fw-radius-card);background:var(--fw-paper);box-shadow:var(--fw-shadow-soft)}
+.studio-stage-editing .board-picker h2{margin:0;font-size:18px;font-weight:750;color:var(--fw-ink);letter-spacing:-.01em}
+.studio-stage-editing .board-picker p{margin:0;color:var(--fw-sub);font-size:13px;line-height:1.8}
+.studio-stage-editing .board-picker-list{display:flex;flex-direction:column;gap:8px}
+.studio-stage-editing .board-picker .board-option{display:flex;align-items:center;min-height:44px;padding:10px 14px;border:1px solid var(--fw-line);border-radius:10px;background:var(--fw-mix);color:var(--fw-ink);text-decoration:none;font-size:13.5px;font-weight:650;transition:background var(--fw-transition),border-color var(--fw-transition)}
+.studio-stage-editing .board-picker .board-option:hover{background:var(--fw-soft);border-color:color-mix(in srgb,var(--fw-pri) 32%,var(--fw-line));color:var(--fw-pri)}
+.studio-stage-editing .board-picker>a.secondary{display:inline-flex;align-items:center;align-self:flex-start;min-height:38px;padding:6px 14px;border:1px solid var(--fw-line);border-radius:9px;background:var(--fw-paper);color:var(--fw-ink);text-decoration:none;font-size:12.5px;font-weight:650}
+.studio-stage-editing .board-picker>a.secondary:hover{background:var(--fw-hover)}
+
 /* ---------- 6. 减少动态效果 ---------- */
 @media(prefers-reduced-motion:reduce){
   .studio-stage-editing .tl-seg,.studio-stage-editing .timeline-tool,.studio-stage-editing button{transition:none!important}

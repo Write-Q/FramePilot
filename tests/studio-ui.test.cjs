@@ -85,8 +85,12 @@ test('未知请求显式重试沿用原始幂等键，刷新仅 GET，跨项目�
   await page.locator('#assistant-input').fill('保留草稿');
   await page.evaluate(()=>{ctx.project_id='other';studio.setContext(ctx);});
   await page.waitForFunction(()=>document.querySelector('#studio-root').dataset.thread==='thread-other');
-  assert.equal(await page.locator('#assistant-input').inputValue(),'保留草稿');
+  assert.equal(await page.locator('#assistant-input').inputValue(),'','草稿不应串到另一个项目');
   assert.equal(await page.locator('#assistant-messages').textContent().then(x=>x.includes('原始请求')),false);
+  await page.locator('#assistant-input').fill('其他项目草稿');
+  await page.evaluate(()=>{ctx.project_id='p';studio.setContext(ctx);});
+  await page.waitForFunction(()=>document.querySelector('#studio-root').dataset.thread==='thread-p');
+  assert.equal(await page.locator('#assistant-input').inputValue(),'保留草稿','返回原项目应恢复自己的草稿');
 });
 
 test('未保存时拒绝仍可执行，接受受阻，成功只通知工作区一次',async t=>{

@@ -404,8 +404,41 @@
     getContext(){return {stage:'editing',project_id:project,storyboard_id:board,workspace_dirty:dirty(),project_label:'后期项目',version_label:data?.timeline?'时间线 V'+data.timeline.version:'尚无时间线',save_label:dirty()?'有未保存修改':'已保存',context_label:data?.timeline?'时间线 V'+data.timeline.version:'后期制作'};},
     async refresh(){if(dirty())throw Error('时间线有未保存修改，请先处理后重新读取。');await load();}
   };
+  // 只有项目、没有分镜时：读取该项目已有的分镜方案，让用户选择或回到创作板；不再停在“准备中”。
+  async function offerBoardChoice(){
+    $('source-state').textContent='尚未选择分镜方案';
+    $('identity').textContent=`项目 ${project} / 未选择分镜`;
+    $('message').textContent='项目已载入，请选择一个分镜方案进入剪辑。';
+    const picker=el('section',undefined,'board-picker');
+    picker.id='board-picker';
+    picker.append(el('h2','选择一个分镜方案'));
+    picker.append(el('p','剪辑作用于某一个已保存的分镜版本；未确认的方案仍可进入但只读，需先在创作板确认。','hint'));
+    const list=el('div',undefined,'board-picker-list');
+    const back=el('a','回到创作板','secondary');
+    back.href='/storyboard?project='+encodeURIComponent(project);
+    picker.append(list,back);
+    $('message').after(picker);
+    try{
+      const response=await fetch('/api/production/projects/'+encodeURIComponent(project)+'/storyboards',{headers:{Accept:'application/json'}});
+      const boards=await response.json();
+      if(!response.ok)throw Error(typeof boards.detail==='string'?boards.detail:'无法读取分镜方案');
+      if(!boards.length){
+        list.append(el('p','这个项目还没有分镜方案。先去创作板生成并确认分镜，再回来剪辑。','empty'));
+        return;
+      }
+      for(const boardItem of boards){
+        const title=boardItem.content?.title||'未命名分镜';
+        const link=el('a',`${title} · V${boardItem.version}${boardItem.confirmed?' · 已确认':' · 待确认'}`,'board-option');
+        link.href='/editing?project='+encodeURIComponent(project)+'&board='+encodeURIComponent(boardItem.id);
+        list.append(link);
+      }
+    }catch(error){
+      list.append(el('p','无法读取分镜方案：'+error.message+'。可以返回创作板检查项目状态。','hint'));
+    }
+  }
   availability();renderTimeline();
   $('identity').textContent=project&&board?`项目 ${project} / 分镜 ${board}`:'缺少项目或分镜编号';
   if(project&&board){$('back').href=`/storyboard?project=${encodeURIComponent(project)}&board=${encodeURIComponent(board)}`;try{const stored=JSON.parse(localStorage.getItem(pendingKey)||'null');if(stored&&Number.isInteger(stored.expected_version)&&typeof stored.idempotency_key==='string')pending=stored;}catch{showError(Error('无法读取上一次导出请求；请检查浏览器本地存储。'));}work(()=>load());}
+  else if(project){$('refresh').disabled=true;$('back').href='/storyboard?project='+encodeURIComponent(project);offerBoardChoice();}
   else{showError(Error('请从分镜工作台进入后期，或在地址中提供 project 和 board。'));$('refresh').disabled=true;}
 })();

@@ -269,14 +269,19 @@ window.Frameow = (function () {
   function currentProjectId() {
     try { return new URLSearchParams(location.search).get('project'); } catch (e) { return null; }
   }
+  function currentBoardId() {
+    try { return new URLSearchParams(location.search).get('board'); } catch (e) { return null; }
+  }
   function safeProjectId(value) {
     var id = String(value || '').trim();
     return /^[A-Za-z0-9_-]{1,80}$/.test(id) ? id : '';
   }
-  function stageHref(stage, projectId) {
+  function stageHref(stage, projectId, boardId) {
     var path = { writer: '/', board: '/storyboard', data: '/static/data.html', editing: '/editing' }[stage] || location.pathname;
     var url = new URL(path, location.origin);
     if (projectId) url.searchParams.set('project', projectId);
+    // 创作板/资料库/剪辑共享同一个分镜上下文，切换阶段时不能丢 board。
+    if (boardId && stage !== 'writer') url.searchParams.set('board', boardId);
     return url.pathname + url.search;
   }
 
@@ -413,7 +418,7 @@ window.Frameow = (function () {
       list.append(node('li', '', line));
     });
     var link = node('a', '', '查看当前项目资料库');
-    link.href = stageHref('data', currentProjectId());
+    link.href = stageHref('data', currentProjectId(), currentBoardId());
     link.style.display = 'inline-block'; link.style.marginTop = '14px';
     body.append(logo, text, list, link);
     dialog('关于帧喵', body);
@@ -423,13 +428,14 @@ window.Frameow = (function () {
   var paletteState = { commands: [], open: false, index: 0, backdrop: null };
   function paletteCommands(defaults) {
     var projectId = currentProjectId();
+    var boardId = currentBoardId();
     var list = defaults && defaults.length ? defaults.slice() : [];
     if (!list.length) {
       list = [
         { group: '前往', label: '剧本', meta: '编剧与审核', icon: 'script', href: stageHref('writer', projectId) },
-        { group: '前往', label: '创作板', meta: '镜头与素材', icon: 'board', href: stageHref('board', projectId) },
-        { group: '前往', label: '资料库', meta: '检索与引用', icon: 'library', href: stageHref('data', projectId) },
-        { group: '前往', label: '剪辑', meta: '时间线成片', icon: 'edit', href: stageHref('editing', projectId) },
+        { group: '前往', label: '创作板', meta: '镜头与素材', icon: 'board', href: stageHref('board', projectId, boardId) },
+        { group: '前往', label: '资料库', meta: '检索与引用', icon: 'library', href: stageHref('data', projectId, boardId) },
+        { group: '前往', label: '剪辑', meta: '时间线成片', icon: 'edit', href: stageHref('editing', projectId, boardId) },
         { group: '前往', label: '互动故事', meta: '独立沉浸模式', icon: 'story', href: '/play' },
         { group: '前往', label: '模型设置', meta: '按职责配置', icon: 'settings', href: '/settings' + (projectId ? '?project=' + encodeURIComponent(projectId) : '') },
         { group: '前往', label: '项目任务', meta: '队列与状态', icon: 'tasks', href: '/tasks' + (projectId ? '?project=' + encodeURIComponent(projectId) : '') }
@@ -630,6 +636,7 @@ window.Frameow = (function () {
     header.id = 'fw-page-topbar';
     header.append(brandElement({ href: options.homeHref || '/' }));
     var projectId = options.projectId !== undefined ? options.projectId : currentProjectId();
+    var boardId = options.boardId !== undefined ? options.boardId : currentBoardId();
     var chip = null;
     if (options.project !== false) {
       var built = projectChip({ stage: options.stage, onLoadProject: options.onLoadProject });
@@ -643,7 +650,7 @@ window.Frameow = (function () {
       [['board', '创作板', 'board', '/storyboard'], ['writer', '剧本', 'script', '/'], ['data', '资料库', 'library', '/static/data.html'], ['editing', '剪辑', 'edit', '/editing']].forEach(function (item) {
         var link = node('a', 'studio-stage');
         link.dataset.stage = item[0];
-        link.href = stageHref(item[0], projectId);
+        link.href = stageHref(item[0], projectId, boardId);
         link.append(icon(item[2]));
         link.append(node('span', '', item[1]));
         if (options.current === item[0]) link.setAttribute('aria-current', 'page');

@@ -172,9 +172,10 @@
 <script>
 const get = id => document.getElementById(id);
 const project = new URLSearchParams(location.search).get('project');
+const boardParam = new URLSearchParams(location.search).get('board');
 const root = '/api/projects/'+encodeURIComponent(project)+'/data';
 get('writer-link').href='/?project='+encodeURIComponent(project);
-get('board-link').href='/storyboard?project='+encodeURIComponent(project);
+get('board-link').href='/storyboard?project='+encodeURIComponent(project)+(boardParam?'&board='+encodeURIComponent(boardParam):'');
 const modes=get('finder').elements.namedItem('mode');
 const hints={
   hybrid:'用 RRF 合并语义和关键词排名。适合同时包含问题和专有名词的查询。',
