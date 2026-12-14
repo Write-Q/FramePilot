@@ -78,11 +78,12 @@ async function profiles(selectId, purpose='text') {
 }
 async function loadProject(id) {
   if(!allowDiscard())return;
+  const switching=!!project;
   const value=await api('/api/projects/'+encodeURIComponent(id));
   project=value; current=null; draft=null; dirty=false;
   window.FramePilotEvidence?.mount($('instructions'),value.id,'board');
   $('project-id').value=id; remember('framepilot:last-project',id);
-  const url=new URL(location.href); url.searchParams.set('project',id); history.replaceState(null,'',url);
+  const url=new URL(location.href); url.searchParams.set('project',id); if(switching)url.searchParams.delete('board'); history.replaceState(null,'',url);
   $('source-state').textContent=`剧本 V${value.state.version} · ${value.state.status==='confirmed'?'已确认':'尚未确认，需先返回编剧工作台'}${value.state.mode==='direct'?' · 原稿直送尚未审核':''}`;
   $('source-body').textContent=value.state.draft;
   $('board').hidden=true; $('empty').hidden=false;
@@ -90,6 +91,7 @@ async function loadProject(id) {
   const requestedBoard=new URL(location.href).searchParams.get('board');
   const identity=requestedBoard||last('framepilot:last-board:'+id);
   if(boards.length)await openBoard(boards.find(x=>x.id===identity)?.id||boards[boards.length-1].id);
+  else if(requestedBoard){const clean=new URL(location.href);clean.searchParams.delete('board');history.replaceState(null,'',clean);}
   notice('剧本已载入。可生成新分镜，或继续编辑已有方案。');
 }
 async function refreshBoards() {

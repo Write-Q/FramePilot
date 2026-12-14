@@ -205,6 +205,18 @@ node --test --experimental-test-isolation=none tests\editing-ux.test.cjs
 
 未处理（REVIEW 的十页差距，需下一轮按数据模型/接口评估）：创作板只读三栏与平移缩放、双片同步比较、项目首页全局列表、移动端抽屉、任务历史范围。对应记录见 `docs/devlog/2026-12-14-frameow-review-fixes-01a268.md`。
 
+### 4.11 二轮复验 REVIEW-2 的三项（2026-12-14）
+
+用户提交 `.runtime/frameow-recheck-01a268/REVIEW-2.md`（77/100，上轮五项通过、一项部分通过）。本轮补齐三项：
+
+| 编号 | 修复 | 实测证据 |
+| --- | --- | --- |
+| 1 统一资料库入口 | 依据面板、设置弹层、顶栏资料库统一按「当前项目 + 当前方案」生成；分镜载入/切换与项目切换由上下文事件同步，换项目清理旧 board | 创作板三处资料库链接均带同一 board；切到第二个方案后链接跟随；换项目后 URL 与链接都不再携带旧方案 |
+| 2 失效链接恢复动作 | 初始加载文案改为「正在读取剪辑数据…」；分镜不存在时清空加载态并显示方案选择/回创作板；403/401 与网络失败分别提示，保留重新读取 | 不存在的 board：显示恢复引导 + 有效方案列表；403：「没有权限读取…」；网络中断：「暂时无法读取剪辑数据…点击重新读取重试」；`final/26-editing-invalid-board.png` |
+| 3 区分历史确认与当前可用 | 方案选择器按 `confirmation_effective` 标注：有效→已确认；仅历史确认→上游已更新 · 需重新确认；来源失效→上游剧本已更新；否则待确认 | 模拟列表三种状态文案正确；`final/27-editing-board-history.png` |
+
+回归：`studio-ui` + `editing-ux` **26/26 passed**；writer/storyboard/media/editing/api 浏览器子集 **7 passed**；资料库浏览器用例 **1 passed**（pgvector 临时库）；全量 `scripts.test_local` 首跑 565 passed / 5 skipped / 1 failed（媒体帧加载时序断言），单个文件重跑 2 passed，全量复跑 **566 passed / 5 skipped**，确认首跑为抖动并如实记录。
+
 其余页面与修复前截图不受影响。
 
 ## 5　风险与已知问题

@@ -44,12 +44,13 @@ window.FramePilotStudio=(()=>{
     searchButton.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
     searchButton.addEventListener('click',()=>{if(FW)FW.palette.open();else setNotice('指令面板需要共享设计层，请刷新页面。');});
     const settingsButton=node('button','fw-icon-button studio-settings-link');settingsButton.type='button';settingsButton.title='模型与接口设置';settingsButton.setAttribute('aria-label','模型与接口设置');if(FW)settingsButton.append(icon('settings'));settingsButton.append(node('span','fw-search-label','设置'));
+    let settingsDataLink=null;
     if(FW){
       const settingsPopover=node('div','fw-popover');settingsPopover.setAttribute('role','dialog');settingsPopover.setAttribute('aria-label','设置');
       const settingsHead=node('div','fw-popover-head');settingsHead.append(node('strong','','设置'),node('span','','模型与接口'));settingsPopover.append(settingsHead);
       const settingsMenu=node('div','fw-menu');
       const entries=[['模型设置中心','/settings','settings'],['接口配置（分镜页）','/storyboard#config-details','settings'],['项目资料与检索配置',FW.projects.current()?'/static/data.html?project='+encodeURIComponent(FW.projects.current()):'/static/data.html','library'],['项目任务',FW.projects.current()?'/tasks?project='+encodeURIComponent(FW.projects.current()):'/tasks','tasks'],['接口文档','/docs','compose']];
-      for(const [label,href,glyph] of entries){const a=node('a','fw-menu-item');a.href=href;if(glyph)a.append(icon(glyph));a.append(node('span','',label));settingsMenu.append(a);}
+      for(const [label,href,glyph] of entries){const a=node('a','fw-menu-item');a.href=href;if(glyph)a.append(icon(glyph));a.append(node('span','',label));if(label==='项目资料与检索配置')settingsDataLink=a;settingsMenu.append(a);}
       settingsPopover.append(settingsMenu);
       document.body.append(settingsPopover);
       FW.popover(settingsButton,settingsPopover);
@@ -126,9 +127,10 @@ window.FramePilotStudio=(()=>{
     function updateLinks(){const ctx=currentContext();
       if(ctx.project_id){
         dataStage.href='/static/data.html?project='+encodeURIComponent(ctx.project_id)+(ctx.storyboard_id?'&board='+encodeURIComponent(ctx.storyboard_id):'');
+        if(settingsDataLink)settingsDataLink.href='/static/data.html?project='+encodeURIComponent(ctx.project_id)+(ctx.storyboard_id?'&board='+encodeURIComponent(ctx.storyboard_id):'');
         if(!dataStage.isConnected)stageNav.append(dataStage);
         tasksLink.href='/tasks?project='+encodeURIComponent(ctx.project_id);tasksLink.hidden=false;
-      }else{dataStage.remove();tasksLink.hidden=true;}
+      }else{dataStage.remove();tasksLink.hidden=true;if(settingsDataLink)settingsDataLink.href='/static/data.html';}
       [...Object.values(links),configLink].forEach(a=>{const stageKey=a.dataset?.stage||'';const url=new URL(a===configLink?'/storyboard':stageKey==='writer'?'/':'/'+stageKey,location.origin);if(ctx.project_id)url.searchParams.set('project',ctx.project_id);if(ctx.storyboard_id)url.searchParams.set('board',ctx.storyboard_id);if(thread?.id&&thread.project_id===projectOf(ctx))url.searchParams.set('thread',thread.id);if(a===configLink)url.hash='config-details';a.href=url.pathname+url.search+url.hash;});
       projectChip?.update({id:ctx.project_id,label:ctx.project_label||''});
     }

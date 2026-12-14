@@ -405,10 +405,11 @@
     async refresh(){if(dirty())throw Error('时间线有未保存修改，请先处理后重新读取。');await load();}
   };
   // 只有项目、没有分镜时：读取该项目已有的分镜方案，让用户选择或回到创作板；不再停在“准备中”。
-  async function offerBoardChoice(){
+  async function offerBoardChoice(note){
+    document.getElementById('board-picker')?.remove();
     $('source-state').textContent='尚未选择分镜方案';
     $('identity').textContent=`项目 ${project} / 未选择分镜`;
-    $('message').textContent='项目已载入，请选择一个分镜方案进入剪辑。';
+    $('message').textContent=note||'项目已载入，请选择一个分镜方案进入剪辑。';
     const picker=el('section',undefined,'board-picker');
     picker.id='board-picker';
     picker.append(el('h2','选择一个分镜方案'));
@@ -421,24 +422,41 @@
     try{
       const response=await fetch('/api/production/projects/'+encodeURIComponent(project)+'/storyboards',{headers:{Accept:'application/json'}});
       const boards=await response.json();
-      if(!response.ok)throw Error(typeof boards.detail==='string'?boards.detail:'无法读取分镜方案');
+      if(!response.ok){const error=Error(typeof boards.detail==='string'?boards.detail:'无法读取分镜方案');error.status=response.status;throw error;}
       if(!boards.length){
         list.append(el('p','这个项目还没有分镜方案。先去创作板生成并确认分镜，再回来剪辑。','empty'));
         return;
       }
       for(const boardItem of boards){
         const title=boardItem.content?.title||'未命名分镜';
-        const link=el('a',`${title} · V${boardItem.version}${boardItem.confirmed?' · 已确认':' · 待确认'}`,'board-option');
+        const effective=!!boardItem.confirmation_effective;
+        const state=effective?'已确认':boardItem.confirmed?'上游已更新 · 需重新确认':boardItem.source_current===false?'上游剧本已更新':'待确认';
+        const link=el('a',`${title} · V${boardItem.version} · ${state}`,'board-option');
         link.href='/editing?project='+encodeURIComponent(project)+'&board='+encodeURIComponent(boardItem.id);
         list.append(link);
       }
     }catch(error){
-      list.append(el('p','无法读取分镜方案：'+error.message+'。可以返回创作板检查项目状态。','hint'));
+      const text=error.status===404
+        ?'项目不存在或没有权限读取，无法列出分镜方案。请打开正确的项目。'
+        :'无法读取分镜方案：'+error.message+'。可以返回创作板检查项目状态。';
+      list.append(el('p',text,'hint'));
+    }
+  }
+  function initialLoadFailure(error){
+    if(error.status===404){
+      $('source-state').textContent='分镜不存在或已删除';
+      offerBoardChoice('没有找到这个分镜方案，可能已被删除，请重新选择方案或回到创作板。');
+    }else if(error.status===403||error.status===401){
+      $('message').textContent='没有权限读取这个分镜方案。请回到创作板确认项目归属。';
+      $('source-state').textContent='无权读取';
+    }else{
+      $('message').textContent='暂时无法读取剪辑数据：'+(error.message||'网络异常')+'。可以点击“重新读取”重试。';
+      $('source-state').textContent='读取失败';
     }
   }
   availability();renderTimeline();
   $('identity').textContent=project&&board?`项目 ${project} / 分镜 ${board}`:'缺少项目或分镜编号';
-  if(project&&board){$('back').href=`/storyboard?project=${encodeURIComponent(project)}&board=${encodeURIComponent(board)}`;try{const stored=JSON.parse(localStorage.getItem(pendingKey)||'null');if(stored&&Number.isInteger(stored.expected_version)&&typeof stored.idempotency_key==='string')pending=stored;}catch{showError(Error('无法读取上一次导出请求；请检查浏览器本地存储。'));}work(()=>load());}
+  if(project&&board){$('back').href=`/storyboard?project=${encodeURIComponent(project)}&board=${encodeURIComponent(board)}`;try{const stored=JSON.parse(localStorage.getItem(pendingKey)||'null');if(stored&&Number.isInteger(stored.expected_version)&&typeof stored.idempotency_key==='string')pending=stored;}catch{showError(Error('无法读取上一次导出请求；请检查浏览器本地存储。'));}$('message').textContent='正在读取剪辑数据…';work(async()=>{try{await load();}catch(error){initialLoadFailure(error);throw error;}});}
   else if(project){$('refresh').disabled=true;$('back').href='/storyboard?project='+encodeURIComponent(project);offerBoardChoice();}
   else{showError(Error('请从分镜工作台进入后期，或在地址中提供 project 和 board。'));$('refresh').disabled=true;}
 })();

@@ -3,15 +3,28 @@ window.FramePilotEvidence=(()=>{
   const el=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;return node;};
   const id=row=>row.version_id+':'+row.ordinal;
   const caption=row=>row.title+' · v'+row.version+' · 片段 '+row.ordinal;
+  function dataHref(projectId, boardId) {
+    if (!projectId) return '/static/data.html';
+    var href = '/static/data.html?project=' + encodeURIComponent(projectId);
+    if (boardId) href += '&board=' + encodeURIComponent(boardId);
+    return href;
+  }
+  const contextNow=()=>{try{const value=window.FramePilotWorkspace?.getContext?.();return value?.project_id?value:null;}catch(error){return null;}};
   let active=null;
-  function mount(anchor, projectId, mode, editor){
+  // 顶栏/设置/依据面板共用同一条资料库地址；分镜载入或切换后由上下文事件同步 board。
+  window.addEventListener('framepilot:studio-context',()=>{
+    const value=contextNow();
+    if(active?.link&&value)active.link.href=dataHref(value.project_id,value.storyboard_id);
+  });
+  function mount(anchor, projectId, mode, editor, boardId){
     document.getElementById('evidence-panel')?.remove();
     const panel=el('details','');
     panel.id='evidence-panel';
     panel.append(el('summary','创作依据 · 从项目资料选择'));
     anchor.after(panel);
     const link=el('a','检索资料与提问');
-    link.href='/static/data.html?project='+encodeURIComponent(projectId);
+    link.href=dataHref(projectId,boardId);
+    link.addEventListener('click',()=>{const value=contextNow();if(value)link.href=dataHref(value.project_id,value.storyboard_id);});
     const reload=el('button','刷新依据');
     reload.type='button';
     reload.className='secondary';
@@ -20,7 +33,7 @@ window.FramePilotEvidence=(()=>{
     panel.append(link,document.createTextNode(' · '),reload,status,list);
     const board=mode==='board';
     const selected=new Map();
-    active={projectId,panel,selected};
+    active={projectId,panel,selected,link};
     const api='/api/projects/'+encodeURIComponent(projectId)+'/data/pins';
     async function read(){
       const res=await fetch(api);
