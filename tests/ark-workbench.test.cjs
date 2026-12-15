@@ -60,7 +60,7 @@ test('火山配置、首帧视频、丢失响应恢复与移动端',{timeout:900
     await page.waitForFunction(()=>document.querySelector('#video-runs video')?.videoWidth>0);
     assert.match(await page.locator('#video-runs').textContent(),/实际 4.00 秒/);
     await page.getByRole('button',{name:'选用此视频',exact:true}).click();
-    await page.waitForFunction(()=>!document.body.classList.contains('busy'));
+    await page.getByRole('button',{name:'已选用此视频',exact:true}).waitFor();
     assert.match(await page.locator('#video-runs').textContent(),/已选用/);
     fs.mkdirSync('.runtime/ark-browser',{recursive:true});
     await page.locator('#video-runtime-panel').screenshot({path:'.runtime/ark-browser/desktop.png'});

@@ -245,6 +245,16 @@ node --test --experimental-test-isolation=none tests\editing-ux.test.cjs
 
 本轮验证：`test_frameow_home.py`、`test_storyboard_relations.py`、`test_video_sync_browser.py` 3 passed（79s，归档显式更新）；同步测试后续含编辑页核对再次通过（26.6s）。复核方原探针 `test_extra.py`（7s 有声 / 4s 无音轨，原 `probe.cjs`）复跑 **1 passed（14.77s）**：响应丢失后 1 POST / 1 核对 GET / 页面与服务端均选 A；B 延迟响应 + Esc 后 `reads 1 calls 2`，重开 `pair order BA`、服务端 B、无 pageerror；静音片提示判定 true。全量 `scripts.test_local` **570 passed / 5 skipped**（10 分 23 秒）；资料库 pgvector 1 passed；fixtures 6/6；`studio-ui` + `editing-ux` 26/26。默认跑测试不再写入或改动归档截图（显式 `FRAMEPILOT_EVIDENCE_DIR` 才更新）。
 
+### 4.14 R3.1 复核收尾：统一弹窗与视频列表选用入口
+
+依据 `REVIEW-3.1.md`，只修同镜头重复选用入口，保留关闭/暂停/清理，不改 API/数据库/审核/剪辑语义。详见 `docs/devlog/2026-12-15-frameow-r3-review31-shared-adoption-01a268.md`。
+
+- 列表 `availability()`/`showRuns()` 现与同步弹窗共用 `adoptRun` 与按 `identity|shotKey` 管理的 `syncAdoptions`：核对中/核对失败时该镜头所有列表「选用」按钮禁用并显示逐卡与列表级提示；其他镜头保持可点；点击处理器自检状态，旧节点不会二次 POST；重读失败只读刷新恢复，不重发 POST。
+- 列表 `select` 不再占用全局 `busy()`；核对期间可打开同镜头同步弹窗（采用按钮同样禁用），也可操作其他镜头；结算后按 `run.id` 更新列表与弹窗。原 `test_ark_integration.py` 的等待从 `!busy` 改为等待「已选用此视频」。
+- 新增浏览器断言：延迟列表 POST + 同镜头列表全禁用 + shot-2 独立；列表发起时打开弹窗只读/禁用、结算后按 run.id 恢复；列表发起 + 重读 503 → 列表全禁用/待核对提示/旧节点强点无第二个 POST/顶层只读刷新恢复；未结算时切到另一真实项目/方案 → 新项目无残留、旧项目结果正确。截图 `53-list-adoption-pending.png`、`54-list-adoption-unverified.png`。
+- `tests/test_video_sync_browser.py` 1 passed（约 35s）；`storyboard-video/media-ux` 等夹具 6/6；`test_ark_integration.py`（等待改为「已选用此视频」）、`test_video_playback.py`（单独与全量通过；一次合并子集出现选用前媒体加载时序失败，已如实记录）、`test_semantic_video_review_browser.py`、`test_storyboard_browser.py` 等通过。
+- 全量 `scripts.test_local`：**570 passed / 5 skipped**（12 分 10 秒）；资料库 pgvector 1 passed（12.75s）；`studio-ui` + `editing-ux` 26/26；R3 原探针 `test_extra.py` 18.51s 通过。默认测试未改动任何归档截图；归档截图更新/新增 50–54（53/54 为列表选用核对中/待核对态）。
+
 其余页面与修复前截图不受影响。
 
 ## 5　风险与已知问题

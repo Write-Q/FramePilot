@@ -5,7 +5,7 @@ const evidenceDir = process.env.FRAMEPILOT_EVIDENCE_DIR || '.runtime/frameow-evi
 fs.mkdirSync(evidenceDir, { recursive: true });
 const shot = name => path.join(evidenceDir, name);
 const assert = require('node:assert/strict');
-const [base, project, board] = process.argv.slice(2);
+const [base, project, board, otherProject, otherBoard] = process.argv.slice(2);
 const url = `${base}/storyboard?project=${project}&board=${board}`;
 
 (async () => {
@@ -21,6 +21,19 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     const videos = () => page.evaluate(() => [...document.querySelectorAll('#sync-review-dialog video')].map(v => ({
       side: v.dataset.syncVideo, duration: v.duration, t: +v.currentTime.toFixed(3), paused: v.paused, ended: v.ended, muted: v.muted
     })));
+    const listState = (target = page) => target.evaluate(() => ({
+      note: document.querySelector('#video-adoption-note')?.textContent || '',
+      noteHidden: document.querySelector('#video-adoption-note')?.hidden ?? true,
+      items: [...document.querySelectorAll('#video-runs .run-item')].map(article => {
+        const btn = article.querySelector('button[data-video-action="select"]');
+        return {
+          run: article.dataset.videoRunId, shot: article.dataset.videoShotKey, adoption: article.dataset.adoptionState || '',
+          hint: article.querySelector('.video-adoption-hint')?.textContent || '',
+          text: btn?.textContent || '', disabled: btn ? btn.disabled : null, btnAdoption: btn?.dataset.adoption || ''
+        };
+      })
+    }));
+    const shot1Buttons = s => s.items.filter(item => item.shot === 'shot-1');
     const setSlider = value => page.locator('#sync-progress').evaluate((el, v) => {
       el.value = String(v);
       el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -289,6 +302,19 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     assert.equal(posts.length, postsBeforeReloadFail + 1);
     let serverRuns = await apiRuns();
     assert.equal(serverRuns.runs.find(run => run.selected).id, targetA, 'POST applied on server before re-read failed');
+    // 关闭弹窗后，列表中该镜头的所有选用按钮也必须禁用并提示只读刷新。
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('#sync-review-dialog'));
+    const listAfterReloadFail = await listState();
+    const failedShot1 = shot1Buttons(listAfterReloadFail);
+    assert.equal(failedShot1.length, 2);
+    assert.ok(failedShot1.every(item => item.disabled === true), 'all shot-1 select buttons disabled after re-read failure + close');
+    assert.ok(failedShot1.every(item => item.adoption === 'unverified' && item.btnAdoption === 'unverified'));
+    assert.ok(failedShot1.every(item => item.hint.includes('刷新视频状态与记录')), 'list hints read-only refresh');
+    assert.equal(listAfterReloadFail.noteHidden, false);
+    assert.match(listAfterReloadFail.note, /待核对/);
+    assert.match(listAfterReloadFail.note, /刷新视频状态与记录/);
+    await openSync();
     await page.locator('[data-sync-action="refresh"]').click();
     await page.waitForFunction(() => {
       const s = window.StoryboardVideo.sync.state();
@@ -300,6 +326,12 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     assert.equal(await page.locator(`[data-sync-adopt="${sideAAfter === 'a' ? 'b' : 'a'}"]`).isEnabled(), true);
     assert.equal(await page.locator('[data-sync-action="refresh"]').isHidden(), true);
     assert.equal(posts.length, postsBeforeReloadFail + 1, 'read-only refresh never re-submits adoption');
+    const listAfterRefresh = await listState();
+    assert.ok(shot1Buttons(listAfterRefresh).every(item => item.adoption === '' && item.btnAdoption === ''));
+    assert.equal(shot1Buttons(listAfterRefresh).find(item => item.run === targetA)?.text, '已选用此视频');
+    assert.equal(shot1Buttons(listAfterRefresh).find(item => item.run === pairIds[1])?.disabled, false);
+    assert.equal(shot1Buttons(listAfterRefresh).find(item => item.run === pairIds[1])?.text, '选用此视频');
+    assert.match(listAfterRefresh.note, /已只读刷新视频记录并核对/);
 
     // (b) Esc 关窗后立即重开：响应稍后到达时仍核对并更新页面（按 run.id）。
     mode = 'delay';
@@ -311,6 +343,10 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     await page.waitForFunction(side => window.StoryboardVideo.sync.state()?.adoptBusy === side, sideB);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('#sync-review-dialog'));
+    const listPendingEsc = await listState();
+    assert.ok(shot1Buttons(listPendingEsc).every(item => item.disabled === true && item.adoption === 'pending'), 'closed dialog pending adoption disables every shot-1 select button');
+    assert.match(listPendingEsc.note, /正在核对中/);
+    assert.ok(shot1Buttons(listPendingEsc).every(item => item.hint.includes('正在核对中')));
     await page.locator('#sync-review-entry [data-sync-open="shot-1"]').click();
     await page.waitForSelector('#sync-review-dialog');
     await waitReady();
@@ -325,6 +361,11 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     const sideBSettled = await sideForRun(targetB);
     assert.equal(await page.locator(`[data-sync-adopt="${sideBSettled}"]`).textContent(), '当前已采用');
     assert.equal(await page.locator(`[data-sync-adopt="${sideBSettled === 'a' ? 'b' : 'a'}"]`).isEnabled(), true);
+    const listSettledB = await listState();
+    assert.equal(shot1Buttons(listSettledB).find(item => item.run === targetB)?.text, '已选用此视频');
+    assert.equal(shot1Buttons(listSettledB).find(item => item.run === targetA)?.disabled, false);
+    assert.equal(shot1Buttons(listSettledB).find(item => item.run === targetA)?.text, '选用此视频');
+    assert.match(listSettledB.note, /已采用候选/);
 
     // (c) 关闭按钮关窗，响应到达并核对完成后重开：页面以核对后的状态显示（已选候选重开后会排在 A）。
     await page.locator('.sync-close').click();
@@ -340,10 +381,17 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     await page.waitForFunction(side => window.StoryboardVideo.sync.state()?.adoptBusy === side, sideC);
     await page.locator('.sync-close').click();
     await page.waitForFunction(() => !document.querySelector('#sync-review-dialog'));
+    const listPendingClose = await listState();
+    assert.ok(shot1Buttons(listPendingClose).every(item => item.disabled === true && item.adoption === 'pending'), 'close button pending adoption disables every shot-1 select button');
+    assert.match(listPendingClose.note, /正在核对中/);
     await page.waitForTimeout(1100);
     serverRuns = await apiRuns();
     assert.equal(serverRuns.runs.find(run => run.selected).id, targetC);
     assert.equal(posts.length, postsBeforeClose + 1);
+    const listSettledC = await listState();
+    assert.equal(shot1Buttons(listSettledC).find(item => item.run === targetC)?.text, '已选用此视频');
+    assert.equal(shot1Buttons(listSettledC).find(item => item.run === targetB)?.disabled, false);
+    assert.equal(shot1Buttons(listSettledC).find(item => item.run === targetB)?.text, '选用此视频');
     const getsBeforeReopen = gets.length;
     await page.locator('#sync-review-entry [data-sync-open="shot-1"]').click();
     await page.waitForSelector('#sync-review-dialog');
@@ -368,9 +416,15 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     await page.waitForFunction(side => window.StoryboardVideo.sync.state()?.adoptBusy === side, sideD);
     await page.evaluate(() => window.FramePilotWorkspace.selectShot(1));
     await page.waitForFunction(() => !document.querySelector('#sync-review-dialog'));
+    const listPendingShot = await listState();
+    assert.ok(shot1Buttons(listPendingShot).every(item => item.disabled === true && item.adoption === 'pending'), 'shot switch pending adoption still disables every shot-1 select button');
+    assert.match(listPendingShot.note, /正在核对中/);
     await page.waitForTimeout(1100);
     serverRuns = await apiRuns();
     assert.equal(serverRuns.runs.find(run => run.selected).id, targetD);
+    const listSettledD = await listState();
+    assert.equal(shot1Buttons(listSettledD).find(item => item.run === targetD)?.text, '已选用此视频');
+    assert.equal(shot1Buttons(listSettledD).find(item => item.run === targetC)?.disabled, false);
     await page.evaluate(() => window.FramePilotWorkspace.selectShot(0));
     await page.waitForTimeout(350);
     await page.locator('#sync-review-entry [data-sync-open="shot-1"]').click();
@@ -565,6 +619,184 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     await p2.waitForFunction(() => !document.querySelector('#sync-review-dialog'));
     assert.deepEqual(errors2, []);
     await c2.close();
+
+    // 13. 列表与同步审片共用同一个选用入口与待确认状态。
+    // (a) 列表发起（延迟响应）→ 同镜头全部选用按钮禁用、其他镜头独立 → 弹窗打开也禁用 → 结算后按 run.id 恢复。
+    // (b) 列表发起 + 重读 503 → 列表禁用并提示只读刷新；旧节点强制点击不产生第二个 POST；只读刷新恢复。
+    // (c) 旧项目请求未结算时切项目 → 新项目页面不带待核对状态；旧响应只落到原项目。
+    const c6 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await c6.addInitScript(() => { try { localStorage.setItem('framepilot:frameow:seen', '1'); } catch (e) {} });
+    const p6 = await c6.newPage();
+    p6.setDefaultTimeout(10000);
+    const errors6 = [];
+    p6.on('pageerror', error => errors6.push(error.message));
+    await p6.goto(url, { waitUntil: 'networkidle' });
+    await p6.waitForTimeout(700);
+    const baseRuns6 = (await (await p6.request.get(`${base}/api/production/projects/${project}/storyboards/${board}/video-runs?version=1`)).json()).runs;
+    assert.equal(baseRuns6.filter(run => run.selected).length, 1, 'exactly one selected run before list-entry checks');
+    const selectedRun6 = baseRuns6.find(run => run.selected);
+    const unselectedRun6 = baseRuns6.find(run => !run.selected && run.shot_key === 'shot-1');
+    assert.ok(selectedRun6 && unselectedRun6);
+    // 额外给 shot-2 一条候选（仅路由替身），验证同项目其他镜头保持独立可选。
+    const fakeShot2 = { ...baseRuns6[0], id: 'fake-shot-2-candidate', shot_key: 'shot-2', selected: false };
+    let failNextRunsGet6 = false;
+    const oldRunsPattern6 = `**/api/production/projects/${project}/storyboards/${board}/video-runs?version=1`;
+    const oldSelectPattern6 = `**/api/production/projects/${project}/storyboards/${board}/video-runs/*/select`;
+    await p6.route(oldRunsPattern6, async route => {
+      if (failNextRunsGet6) { failNextRunsGet6 = false; return route.fulfill({ status: 503, json: { detail: '临时不可用' } }); }
+      const response = await route.fetch();
+      const data = await response.json();
+      const runs = [...(data.runs || [])];
+      if (!runs.some(run => run.id === fakeShot2.id)) runs.push(fakeShot2);
+      return route.fulfill({ status: response.status(), contentType: 'application/json', body: JSON.stringify({ ...data, runs }) });
+    });
+    let postMode6 = 'normal';
+    let releasePost6 = null;
+    const posts6 = [];
+    await p6.route(oldSelectPattern6, async route => {
+      posts6.push({ url: route.request().url(), body: route.request().postDataJSON() });
+      if (postMode6 === 'delay') {
+        const response = await route.fetch();
+        await new Promise(resolve => { releasePost6 = resolve; });
+        try { return await route.fulfill({ response }); } catch (e) { return; }
+      }
+      return route.continue();
+    });
+    const waitRelease6 = async () => {
+      for (let i = 0; i < 100 && !releasePost6; i++) await p6.waitForTimeout(40);
+      assert.ok(releasePost6, 'delayed list select request should be in flight');
+    };
+    const release6 = async () => { const release = releasePost6; releasePost6 = null; if (release) release(); };
+    const selectButton6 = runId => p6.locator(`#video-runs .run-item[data-video-run-id="${runId}"] [data-video-action="select"]`);
+
+    await p6.getByRole('button', { name: '视频与检查', exact: true }).click();
+    await p6.evaluate(() => window.StoryboardVideo.refresh());
+    await p6.waitForFunction(() => document.querySelectorAll('#video-runs video').length === 3);
+    await p6.waitForFunction(() => document.querySelector('#sync-review-entry .sync-row[data-sync-shot="shot-2"][data-sync-count="1"]'));
+    const initialList6 = await listState(p6);
+    assert.equal(initialList6.items.length, 3);
+    assert.equal(initialList6.items.find(item => item.run === selectedRun6.id)?.text, '已选用此视频');
+    assert.equal(initialList6.items.find(item => item.run === selectedRun6.id)?.disabled, true);
+    assert.equal(initialList6.items.find(item => item.run === unselectedRun6.id)?.text, '选用此视频');
+    assert.equal(initialList6.items.find(item => item.run === unselectedRun6.id)?.disabled, false);
+    assert.equal(initialList6.items.find(item => item.run === fakeShot2.id)?.shot, 'shot-2');
+    assert.equal(initialList6.items.find(item => item.run === fakeShot2.id)?.disabled, false);
+
+    postMode6 = 'delay'; releasePost6 = null;
+    await selectButton6(unselectedRun6.id).click();
+    await p6.waitForFunction(id => document.querySelector(`#video-runs .run-item[data-video-run-id="${id}"] [data-video-action="select"]`)?.textContent.includes('选用核对中'), unselectedRun6.id);
+    await waitRelease6();
+    assert.equal(posts6.length, 1);
+    const pendingList6 = await listState(p6);
+    const pendingShot1 = pendingList6.items.filter(item => item.shot === 'shot-1');
+    assert.ok(pendingShot1.every(item => item.disabled === true && item.adoption === 'pending'), 'list adoption pending disables every shot-1 select button');
+    assert.equal(pendingShot1.find(item => item.run === selectedRun6.id)?.text, '已选用此视频');
+    assert.equal(pendingList6.items.find(item => item.run === fakeShot2.id)?.disabled, false, 'other shot remains selectable while shot-1 is pending');
+    assert.match(pendingList6.note, /正在核对中/);
+    assert.ok(pendingShot1.every(item => item.hint.includes('正在核对中')));
+    await p6.locator('#video-adoption-note').scrollIntoViewIfNeeded();
+    await p6.waitForTimeout(200);
+    await p6.screenshot({ path: shot('53-list-adoption-pending.png') });
+    // 列表请求未结算时打开同一镜头的同步审片弹窗：同样只能有一个待确认，不能重复采用。
+    await p6.locator('#sync-review-entry [data-sync-open="shot-1"]').click();
+    await p6.waitForSelector('#sync-review-dialog');
+    await p6.waitForFunction(() => { const s = window.StoryboardVideo.sync.state(); return s && s.ready.a && s.ready.b && !s.failed.a && !s.failed.b; });
+    await p6.waitForFunction(() => /核对中|等待/.test(document.querySelector('[data-sync-message]').textContent));
+    assert.equal(await p6.locator('[data-sync-adopt]').evaluateAll(buttons => buttons.every(button => button.disabled)), true, 'dialog adopt buttons disabled while list-entry adoption is pending');
+    const pendingDialog6 = await p6.evaluate(() => window.StoryboardVideo.sync.state());
+    assert.ok([pendingDialog6.pair.a, pendingDialog6.pair.b].includes(unselectedRun6.id));
+    await release6();
+    await p6.waitForFunction(() => /已采用该视频/.test(document.querySelector('[data-sync-message]').textContent), null, { timeout: 6000 });
+    assert.equal(posts6.length, 1, 'list-triggered adoption sends exactly one POST');
+    const settledDialog6 = await p6.evaluate(() => window.StoryboardVideo.sync.state());
+    const listTargetSide6 = settledDialog6.pair.a === unselectedRun6.id ? 'a' : 'b';
+    assert.equal(await p6.locator(`[data-sync-adopt="${listTargetSide6}"]`).textContent(), '当前已采用');
+    assert.equal(await p6.locator(`[data-sync-adopt="${listTargetSide6}"]`).isDisabled(), true);
+    assert.equal(await p6.locator(`[data-sync-adopt="${listTargetSide6 === 'a' ? 'b' : 'a'}"]`).isEnabled(), true);
+    const settledList6 = await listState(p6);
+    assert.equal(settledList6.items.find(item => item.run === unselectedRun6.id)?.text, '已选用此视频');
+    assert.equal(settledList6.items.find(item => item.run === selectedRun6.id)?.text, '选用此视频');
+    assert.equal(settledList6.items.find(item => item.run === selectedRun6.id)?.disabled, false);
+    assert.equal(settledList6.items.find(item => item.run === fakeShot2.id)?.disabled, false);
+    assert.match(settledList6.note, /已采用该视频/);
+    await p6.locator('.sync-close').click();
+    await p6.waitForFunction(() => !document.querySelector('#sync-review-dialog'));
+    postMode6 = 'normal';
+
+    // (b) 列表发起后重读 503：列表待核对并提示只读刷新；旧节点不能再 POST；顶层刷新恢复。
+    failNextRunsGet6 = true;
+    const postsBeforeFail6 = posts6.length;
+    await selectButton6(selectedRun6.id).click();
+    await p6.waitForFunction(() => document.querySelector('#video-adoption-note')?.textContent.includes('待核对'), null, { timeout: 6000 });
+    assert.equal(posts6.length, postsBeforeFail6 + 1);
+    const failedList6 = await listState(p6);
+    const failedShot16 = failedList6.items.filter(item => item.shot === 'shot-1');
+    assert.ok(failedShot16.every(item => item.disabled === true && item.adoption === 'unverified'));
+    assert.ok(failedShot16.every(item => item.hint.includes('只读刷新')));
+    assert.equal(failedShot16.find(item => item.run === selectedRun6.id)?.text, '待核对');
+    assert.equal(failedList6.items.find(item => item.run === fakeShot2.id)?.disabled, false, 'other shot remains selectable during list verification failure');
+    assert.match(failedList6.note, /刷新视频状态与记录/);
+    await p6.locator('#video-adoption-note').scrollIntoViewIfNeeded();
+    await p6.waitForTimeout(200);
+    await p6.screenshot({ path: shot('54-list-adoption-unverified.png') });
+    // 强制启用旧节点模拟过期 DOM：点击处理器必须自行拒绝，不能再发 POST。
+    await p6.evaluate(id => { const button = document.querySelector(`#video-runs .run-item[data-video-run-id="${id}"] [data-video-action="select"]`); if (button) { button.disabled = false; button.click(); } }, selectedRun6.id);
+    await p6.waitForTimeout(350);
+    assert.equal(posts6.length, postsBeforeFail6 + 1, 'stale list node cannot submit a second POST while unverified');
+    await p6.locator('#refresh-videos').click();
+    await p6.waitForFunction(id => {
+      const article = document.querySelector(`#video-runs .run-item[data-video-run-id="${id}"]`);
+      return article && article.dataset.adoptionState === '' && document.querySelector('#video-adoption-note')?.hidden === true;
+    }, unselectedRun6.id, { timeout: 8000 });
+    const refreshed6 = await listState(p6);
+    assert.ok(refreshed6.items.filter(item => item.shot === 'shot-1').every(item => item.adoption === ''));
+    assert.equal(refreshed6.items.find(item => item.run === selectedRun6.id)?.text, '已选用此视频');
+    assert.equal(refreshed6.items.find(item => item.run === unselectedRun6.id)?.disabled, false);
+    assert.equal(posts6.length, postsBeforeFail6 + 1, 'read-only refresh never re-submits the adoption');
+
+    // (c) 旧项目列表请求未结算时离开：新项目不继承待核对状态；旧响应只影响原项目。
+    postMode6 = 'delay'; releasePost6 = null;
+    await selectButton6(unselectedRun6.id).click();
+    await waitRelease6();
+    const postsBeforeSwitch6 = posts6.length;
+    assert.equal(postsBeforeSwitch6, postsBeforeFail6 + 2);
+    await p6.goto(`${base}/storyboard?project=${otherProject}&board=${otherBoard}`, { waitUntil: 'networkidle' });
+    await p6.waitForTimeout(800);
+    await p6.getByRole('button', { name: '视频与检查', exact: true }).click();
+    await p6.waitForFunction(() => document.querySelector('#video-runs-status')?.textContent.includes('尚无视频任务'));
+    const otherProjectPage = await p6.evaluate(() => ({
+      noteHidden: document.querySelector('#video-adoption-note')?.hidden ?? true,
+      noteText: document.querySelector('#video-adoption-note')?.textContent || '',
+      selectButtons: document.querySelectorAll('#video-runs [data-video-action="select"]').length,
+      entryText: document.querySelector('#sync-review-entry')?.innerText || ''
+    }));
+    assert.equal(otherProjectPage.noteHidden, true, 'new project does not inherit the old pending adoption');
+    assert.equal(otherProjectPage.selectButtons, 0);
+    assert.ok(!/待核对|正在核对中/.test(otherProjectPage.entryText));
+    await release6();
+    await p6.waitForTimeout(900);
+    const otherAfter6 = await p6.evaluate(() => ({
+      noteHidden: document.querySelector('#video-adoption-note')?.hidden ?? true,
+      noteText: document.querySelector('#video-adoption-note')?.textContent || '',
+      selectButtons: document.querySelectorAll('#video-runs [data-video-action="select"]').length,
+      entryText: document.querySelector('#sync-review-entry')?.innerText || ''
+    }));
+    assert.equal(otherAfter6.noteHidden, true);
+    assert.equal(otherAfter6.selectButtons, 0);
+    assert.ok(!/待核对|正在核对中/.test(otherAfter6.entryText));
+    const oldProjectRuns6 = (await (await p6.request.get(`${base}/api/production/projects/${project}/storyboards/${board}/video-runs?version=1`)).json()).runs;
+    assert.equal(oldProjectRuns6.find(run => run.selected).id, unselectedRun6.id, 'old response settles on its own project only');
+    postMode6 = 'normal';
+    await p6.goto(url, { waitUntil: 'networkidle' });
+    await p6.waitForTimeout(700);
+    await p6.getByRole('button', { name: '视频与检查', exact: true }).click();
+    await p6.waitForFunction(() => document.querySelectorAll('#video-runs video').length === 3);
+    const oldBack6 = await listState(p6);
+    assert.equal(oldBack6.items.find(item => item.run === unselectedRun6.id)?.text, '已选用此视频');
+    assert.equal(oldBack6.items.find(item => item.run === selectedRun6.id)?.disabled, false);
+    assert.equal(oldBack6.noteHidden, true);
+    assert.deepEqual(errors6, []);
+    await c6.close();
 
     console.log('video sync browser checks passed');
   } finally {

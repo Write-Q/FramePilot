@@ -38,6 +38,20 @@ def test_video_sync_review_browser(media, tmp_path, monkeypatch):  # noqa: F811
     board = client.post(base, json={'source_version': 1, 'content': content}).json()
     board_id = board['id']
     assert client.post(f'{base}/{board_id}/confirm', json={'expected_version': 1}).status_code == 200
+    # 另一个真实项目/方案：用于“采用请求未结算时切项目，不污染新项目”的浏览器验证。
+    other_story = client.get(f'/api/projects/{project}').json()['state']['draft']
+    other_created = client.post('/api/projects', json={'story': other_story})
+    assert other_created.status_code == 201, other_created.text
+    other_project_obj = other_created.json()
+    other_project = other_project_obj['id']
+    other_confirmed = client.post(f'/api/projects/{other_project}/resume', json={
+        'action': 'confirm', 'version': 1, 'interrupt_id': other_project_obj['interrupt']['id']})
+    assert other_confirmed.status_code == 200, other_confirmed.text
+    other_base = f'/api/production/projects/{other_project}/storyboards'
+    other_response = client.post(other_base, json={'source_version': 1, 'content': content})
+    assert other_response.status_code in (200, 201), other_response.text
+    other_board = other_response.json()
+    assert client.post(f"{other_base}/{other_board['id']}/confirm", json={'expected_version': 1}).status_code == 200
     image = images.create(project, board_id, image_request)
     images.run_once(adapter=Images())
     images.select(project, board_id, image['id'], 1)
@@ -80,11 +94,11 @@ def test_video_sync_review_browser(media, tmp_path, monkeypatch):  # noqa: F811
             if not thread.is_alive() or time.monotonic() >= deadline:
                 pytest.fail('同步审片测试服务启动失败')
             time.sleep(.05)
-        result = subprocess.run([node, 'tests/video-sync-playback.cjs', f'http://127.0.0.1:{port}', project, board_id],
+        result = subprocess.run([node, 'tests/video-sync-playback.cjs', f'http://127.0.0.1:{port}', project, board_id, other_project, other_board['id']],
             cwd=Path(__file__).resolve().parents[1],
             env=dict(os.environ, FRAMEPILOT_CHROME=os.environ.get('FRAMEPILOT_CHROME', ''),
                      FRAMEPILOT_EVIDENCE_DIR=os.environ.get('FRAMEPILOT_EVIDENCE_DIR') or str(tmp_path / 'evidence')),
-            capture_output=True, encoding='utf-8', errors='replace', timeout=120)
+            capture_output=True, encoding='utf-8', errors='replace', timeout=180)
         assert result.returncode == 0, result.stdout + result.stderr
         final = runtime.list(project, board_id)
         assert len(final['selections']) == 1, '服务器只保留一个当前选用'
