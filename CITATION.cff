@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "Please cite Frameow and include the commit used in your work."
+title: "Frameow (帧知喵见)"
+type: software
+authors:
+  - name: "Write-Q"
+repository-code: "https://github.com/Write-Q/FramePilot"
+license: AGPL-3.0-only
+keywords:
+  - storyboard
+  - video editing
+  - retrieval-augmented generation
+  - pgvector

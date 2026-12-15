@@ -1,0 +1,28 @@
+Frameow / 帧知喵见 (repository name: FramePilot)
+Copyright (c) 2026 Write-Q and Frameow contributors
+
+SPDX-License-Identifier: AGPL-3.0-only
+
+Unless a file specifies otherwise, the original software code in app/,
+migrations/, scripts/ and tests/, together with the original build,
+configuration and launch scripts, is licensed under the GNU Affero General
+Public License version 3 only. See LICENSE for the unmodified terms.
+There is no warranty, to the extent permitted by law.
+
+This grant covers the original program, including its frontend code. It
+does not relicense third-party works, standalone editorial materials,
+coursework, reference collections, example media, datasets or brand artwork.
+See TRADEMARK.md for the separate brand permission. No brand rule restricts
+rights granted under the AGPL for the program.
+
+Bundled materials
+* app/static/swagger/ contains Swagger UI distribution 5.17.14. Retain its
+  Apache-2.0 LICENSE and NOTICE. See the README in that directory.
+* app/static/brand/icons/ includes Lucide icons. Keep the ISC and applicable
+  MIT notices in app/static/brand/Lucide-LICENSE.txt. Copies in design
+  materials retain their accompanying notices.
+* Frameow logos, portrait, splash videos and repository cover are described
+  in TRADEMARK.md. Screenshots may include UI assets under separate terms.
+
+Dependencies, models, service terms and user-provided content have their
+own conditions. No model weights, accounts or provider credits are granted.

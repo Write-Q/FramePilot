@@ -1,8 +1,52 @@
-# FramePilot：故事、分镜与视频制作工作台
+![Frameow · 帧知喵见](docs/showcase/frameow.svg)
 
-本地单用户学习项目：FastAPI + Pydantic + LangGraph + LangChain/DeepSeek + PostgreSQL。
-协作创作、自由编剧、十维概括、审核建议、人工确认和版本追溯已接通。
-已实现分镜、图片/视频持久化任务与本地后期成片；新增[火山方舟 Seedream / Seedance 接入](docs/volcengine-ark.md)，已通过模拟联调，真实模型效果待配置密钥后验证。已接入项目资料问答与创作依据，多用户认证尚未实现。
+<h1 align="center">帧知喵见 · Frameow</h1>
+<p align="center"><strong>让每一帧创作，都有据可循。</strong></p>
+<p align="center">查回一句原文，把它带进分镜，再并排挑出最合适的镜头。</p>
+<p align="center"><a href="#快速上手">快速上手</a>　·　<a href="docs/data-video-v1.md">创作指南</a>　·　<a href="docs/architecture.md">架构</a>　·　<a href="README_EN.md">English</a>　·　<a href="LICENSE">AGPL-3.0-only</a></p>
+
+---
+
+帧喵是一个本机单用户 AI 视频创作工作台。**DataAgent** 负责资料检索、问答和原文定位，**VideoAgent** 把确认过的剧本与资料带进分镜、视频任务和剪辑。项目沿用仓库名 FramePilot。
+
+## 跟着一个镜头走
+
+**01　查到依据**　剧本只写了“递出钥匙”。钥匙是什么材质？用关键词与向量混合检索找到道具说明，回看原文，再决定是否将它加入创作依据。
+
+**02　排好分镜**　在关系视图中对照剧本原句、生成时的资料快照和前后镜头。资料快照记录本次生成的输入，具体镜头仍需人工核对。
+
+[![创作板关系视图，点击查看原图](docs/qa/frameow-ui-phase1/final/31-relations-1440.png)](docs/storyboard-workbench.md)
+
+**03　选定画面**　同时播放两条候选，短片停在末帧，声音只听一路。点选后重新核对服务端记录，进入剪辑继续调整节奏。
+
+| [项目资料库](docs/data-video-v1.md) | [同步审片](docs/video-inspection.md) |
+| --- | --- |
+| ![混合检索与原文定位](docs/qa/frameow-ui-phase1/final/20-data-import-1440.png) | ![两路测试片同步播放](docs/qa/frameow-ui-phase1/final/50-sync-review.png) |
+
+<sub>截图来自工作台验收。审片画面使用测试片，展示的是播放与选用流程。外部模型的生成质量需另行验证。</sub>
+
+## 快速上手
+
+准备 Python 3.12 和 Docker Desktop。以下命令在仓库根目录的 PowerShell 中执行，启动独立的 PostgreSQL + pgvector 环境。
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+.\.venv\Scripts\python.exe -m scripts.start_data
+```
+
+打开 [项目首页](http://127.0.0.1:8011/home)。首次使用前请按[配置说明](docs/postgresql.md)准备嵌入模型及所需的服务凭据。图像、视频和导出任务需要[独立启动对应队列](docs/data-video-v1.md)。调用外部服务可能发送项目资料并产生费用。
+
+> 当前没有多用户认证，请仅在本机使用。请勿公开密钥、项目数据或数据库端口。
+
+## 开发与授权
+
+[贡献指南](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [引用项目](CITATION.cff) · [测试记录](docs/qa/frameow-ui-phase1/report.md)
+
+项目原创软件代码采用 [GNU AGPL 第 3 版](LICENSE)（仅此版本）。[授权范围和第三方声明](NOTICE)与[品牌使用说明](TRADEMARK.md)分别列出。发布修改版或通过网络提供修改版服务时，请核对许可证中的对应源码提供义务。
+
+<details>
+<summary><strong>展开完整手册 · 工作台、传统启动方式、数据迁移与测试</strong></summary>
 
 ## 帧喵 Frameow 界面（2026-12 升级）
 
@@ -129,3 +173,5 @@ $env:NODE_PATH = (Resolve-Path .runtime/browser-tests/node_modules).Path
 
 可选的 `scripts/smoke_deepseek.py` 会真实调用 DeepSeek，使用独立 `SMOKE_DATABASE_URL`，最多两次请求；不是质量评测。本轮迁移没有执行该付费脚本。
 `.env`、`data/`、`.runtime/` 不进入 Git；连接密码和故事数据不要提交到仓库。
+
+</details>
