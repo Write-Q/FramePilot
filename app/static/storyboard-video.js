@@ -16,7 +16,13 @@ window.StoryboardVideo = (() => {
     const scope=identity();
     if(readScope!==scope){readScope=scope;readFloor=0;shotReadClock.clear();}
   }
-  function mergeRunsSnapshot(snapshotRuns, seq){
+  function markUnverified(entry,failure){
+    entry.state='unverified';
+    entry.failure=!!failure;
+    // 已经在途的 GET 可能取得了本次写入之前的状态，不能据此解除待核对。
+    entry.verifyAfter=readClock;
+  }
+  function mergeRunsSnapshot(snapshotRuns, seq, targetShotKey=null){
     ensureReadScope();
     if(seq<readFloor)return new Set();
     const byShot=new Map();
@@ -27,7 +33,16 @@ window.StoryboardVideo = (() => {
       byShot.set(run.shot_key,list);
     }
     const applied=new Set();
-    for(const shotKey of byShot.keys())if(seq>=(shotReadClock.get(shotKey)||0))applied.add(shotKey);
+    for(const shotKey of byShot.keys()){
+      if(seq<(shotReadClock.get(shotKey)||0))continue;
+      const entry=adoptionEntry(readScope,shotKey);
+      if(entry?.state==='unverified'){
+        // 仅本镜的核对或显式整板刷新可恢复选用按钮。
+        if(seq<=entry.verifyAfter||(targetShotKey!==null&&targetShotKey!==shotKey))continue;
+        syncAdoptions.delete(adoptionKey(readScope,shotKey));
+      }
+      applied.add(shotKey);
+    }
     if(applied.size){
       const merged=[], emitted=new Set();
       for(const run of runs){
@@ -354,8 +369,7 @@ window.StoryboardVideo = (() => {
     }
     if(history.status==='rejected'){historyFailureFor=requested;$('video-runs-status').textContent='无法读取视频任务记录：'+history.reason.message;}
     else if(history.value){
-      const appliedShots=mergeRunsSnapshot(history.value.runs||[],readSeq);
-      for(const [key,entry] of [...syncAdoptions])if(key.startsWith(requested+'|')&&entry.state==='unverified'&&appliedShots.has(key.slice(requested.length+1)))syncAdoptions.delete(key);
+      mergeRunsSnapshot(history.value.runs||[],readSeq);
       loadedFor=requested;
       const pending=readMemory(pendingKey());if(pending&&runs.some(r=>r.idempotency_key===pending.idempotency_key)){
         memory(pendingKey(),null);$('video-cost-confirm').checked=false;
@@ -700,9 +714,8 @@ window.StoryboardVideo = (() => {
     ensureReadScope();
     const snapshot=value.runs||[];
     const clockBefore=targetShotKey?(shotReadClock.get(targetShotKey)||0):0;
-    const appliedShots=mergeRunsSnapshot(snapshot,readSeq);
+    const appliedShots=mergeRunsSnapshot(snapshot,readSeq,targetShotKey);
     if(appliedShots.size){
-      for(const [key,entry] of [...syncAdoptions])if(key.startsWith(loadedIdentity+'|')&&entry.state==='unverified'&&appliedShots.has(key.slice(loadedIdentity.length+1)))syncAdoptions.delete(key);
       showRuns(runs);
       availability();
     }
@@ -722,11 +735,11 @@ window.StoryboardVideo = (() => {
     catch(error){failure=error;}
     const activeNow=()=>syncSession&&syncSession.loadedIdentity===loadedIdentity&&syncSession.shotKey===shotKey?syncSession:null;
     // 上下文已切走：不把旧响应写进当前页面，先标记待核对；返回原上下文刷新时清理。
-    if(loadedIdentity!==identity()){entry.state='unverified';entry.failure=!!failure;const active=activeNow();if(active)active.adoptBusy=null;availability();return;}
+    if(loadedIdentity!==identity()){markUnverified(entry,failure);availability();return;}
     let result=null;
     try{result=await syncReloadRuns(loadedIdentity,shotKey);}
     catch(error){result=null;}
-    if(loadedIdentity!==identity()){entry.state='unverified';entry.failure=!!failure;const active=activeNow();if(active)active.adoptBusy=null;availability();return;}
+    if(loadedIdentity!==identity()){markUnverified(entry,failure);availability();return;}
     const active=activeNow();
     if(result){
       syncAdoptions.delete(key);
@@ -744,7 +757,7 @@ window.StoryboardVideo = (() => {
       else if(failure)setAdoptionNotice(loadedIdentity,(failure.status===409?'选用冲突：':'请求结果未确认：')+'服务端记录显示当前尚未采用该候选；已重新读取记录，请核对后再决定。','warn');
       else setAdoptionNotice(loadedIdentity,'服务端记录未显示该候选已被采用；请核对后再决定。','warn');
     }else{
-      entry.state='unverified'; entry.failure=!!failure;
+      markUnverified(entry,failure);
       if(active){
         active.adoptBusy=null;
         active.msg='选用请求'+(failure?'未能确认':'已完成')+'，但重新读取服务端记录失败，无法确认结果；已标记为待核对并禁用重复采用，请点击「刷新核对」或关闭后刷新视频记录，不要盲目重试。'+(failure?`（${failure.message}）`:'');active.msgTone='warn';

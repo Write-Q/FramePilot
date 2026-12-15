@@ -15,8 +15,11 @@ const assert=require('node:assert/strict');
     assert.ok(duration>0.9&&duration<1.1);
     await page.waitForFunction(()=>document.querySelector('#video-runs video').currentTime>0.15);
     await page.locator('[data-video-action="inspect"]').first().click();
-    await page.locator('.video-inspection-frames img').first().waitFor();
-    assert.ok(await page.locator('.video-inspection-frames img').first().evaluate(i=>i.complete&&i.naturalWidth>0));
+    const firstFrame=page.locator('.video-inspection-frames img').first();
+    await firstFrame.waitFor();
+    // A visible frame container can precede image download and decoding.
+    await firstFrame.evaluate(image=>image.decode());
+    assert.ok(await firstFrame.evaluate(i=>i.complete&&i.naturalWidth>0));
     await page.locator('.video-inspection-report[data-content-status="pending"]').waitFor();
     await page.locator('#video-runs .video-inspection-form select').first().selectOption('reviewed');
     await page.getByLabel('审核补充说明').fill('本地测试片段已人工核对；不代表真实生成质量评测。');

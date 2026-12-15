@@ -242,6 +242,31 @@ const shot = name => path.join(evidenceDir, name);
     await assertEditing({ 'shot-1': S1a, 'shot-2': S2a });
     await assertReopenedDialog('shot-1', S1a, S1b);
     await assertReopenedDialog('shot-2', S2a, S2b);
+    // F. 第一镜的整板快照取得后，第二镜才写入并遭遇核对 503。
+    // 放行旧快照不能解除第二镜的待核对，也不能让用户重复选用。
+    const beforeOverlap = posts;
+    holdNextRead = true;
+    await btn(S1b).click();
+    await waitHeld();
+    failNextRead = true;
+    await btn(S2b).click();
+    await page.waitForSelector('[data-video-shot-key="shot-2"][data-adoption-state="unverified"]');
+    await releaseHeld();
+    await page.waitForFunction(() => !document.querySelector('#video-runs [data-adoption-state="pending"]'));
+    list = await buttons();
+    assert.equal(list.find(item => item.run === S1b).text, '已选用此视频');
+    assert.ok([S2a, S2b].every(id => list.some(item =>
+      item.run === id && item.disabled && item.adoption === 'unverified'
+    )), '第一镜写入后的旧快照不得解锁核对失败的第二镜');
+    assert.match(await noteText(), /待核对/);
+    assert.deepEqual(await selectedIds(), [S1b, S2b].sort());
+    await page.locator('#refresh-videos').click();
+    await page.waitForFunction(id =>
+      document.querySelector(`[data-video-run-id="${id}"] [data-video-action="select"]`)?.textContent === '已选用此视频'
+      && document.querySelector('#video-adoption-note')?.hidden, S2b);
+    assert.equal(await btn(S2a).isEnabled(), true);
+    assert.equal(posts, beforeOverlap + 2, '只读刷新不得重新选用');
+    await assertEditing({ 'shot-1': S1b, 'shot-2': S2b });
     assert.deepEqual(errors, []);
     console.log('parallel adoption checks passed', JSON.stringify({ reads, posts }));
   } finally {
