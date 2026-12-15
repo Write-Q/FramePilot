@@ -43,9 +43,9 @@ body.sync-open{overflow:hidden}
 .sync-side-meta{font-size:10.5px;line-height:1.5;color:var(--fw-sub);overflow-wrap:anywhere;min-width:0}
 .sync-stage{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;width:100%;aspect-ratio:16/9;border-radius:10px;background:#0b1020}
 .sync-stage video{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;background:#0b1020}
-.sync-status{position:absolute;left:8px;right:8px;bottom:8px;padding:5px 9px;border-radius:8px;background:color-mix(in srgb,#000 68%,transparent);color:#fff;font-size:11px;font-weight:600;line-height:1.5;text-align:center;overflow-wrap:anywhere}
-.sync-status[data-state="ready"]{background:color-mix(in srgb,#0b1020 55%,transparent);color:#e8f5ee}
-.sync-status[data-state="error"]{background:color-mix(in srgb,#7f1d1d 78%,transparent);color:#fff}
+.sync-status{display:block;padding:5px 9px;border-radius:8px;background:var(--fw-mix);color:var(--fw-sub);font-size:11px;font-weight:600;line-height:1.5;text-align:center;overflow-wrap:anywhere}
+.sync-status[data-state="ready"]{background:color-mix(in srgb,var(--fw-ok,#15803d) 9%,var(--fw-paper));color:color-mix(in srgb,var(--fw-ok,#15803d) 76%,var(--fw-ink))}
+.sync-status[data-state="error"]{background:color-mix(in srgb,var(--fw-bad,#b91c1c) 10%,var(--fw-paper));color:color-mix(in srgb,var(--fw-bad,#b91c1c) 82%,var(--fw-ink))}
 .sync-side-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .sync-duration{font-size:11px;line-height:1.5;color:var(--fw-sub);font-variant-numeric:tabular-nums}
 .sync-adopt{min-height:38px;padding:7px 14px;border:0;border-radius:10px;background:var(--fw-pri);color:var(--fw-fg,#fff);font:inherit;font-size:12.5px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap;transition:background var(--fw-transition,160ms ease)}
@@ -65,6 +65,10 @@ body.sync-open{overflow:hidden}
 .sync-audio-label{font-size:10.5px;font-weight:650;color:var(--fw-sub);margin-right:2px}
 .sync-audio-button{min-width:38px;min-height:36px;padding:5px 11px;border:1px solid var(--fw-line);border-radius:9px;background:var(--fw-paper);color:var(--fw-sub);font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .sync-audio-button[aria-pressed="true"]{background:var(--fw-soft);border-color:color-mix(in srgb,var(--fw-pri) 40%,var(--fw-line));color:var(--fw-pri)}
+.sync-refresh{flex:none;min-height:36px;padding:6px 12px;border:1px solid var(--fw-line);border-radius:9px;background:var(--fw-paper);color:var(--fw-ink);font:inherit;font-size:12px;font-weight:650;cursor:pointer;white-space:nowrap}
+.sync-refresh[hidden]{display:none!important}
+.sync-refresh:hover:not(:disabled){background:var(--fw-hover)}
+.sync-refresh:disabled{opacity:.55;cursor:not-allowed}
 .sync-message{margin:0;min-height:20px;font-size:12px;line-height:1.7;color:var(--fw-sub);overflow-wrap:anywhere}
 .sync-message[data-tone="ok"]{color:color-mix(in srgb,var(--fw-ok,#15803d) 78%,var(--fw-ink))}
 .sync-message[data-tone="warn"],.sync-message[data-tone="error"]{color:color-mix(in srgb,var(--fw-warn,#b45309) 84%,var(--fw-ink))}
@@ -73,12 +77,18 @@ body.sync-open{overflow:hidden}
 @media(max-width:700px){
   .sync-dialog{width:calc(100vw - 12px);max-width:calc(100vw - 12px);max-height:calc(100dvh - 12px);border-radius:16px;margin:auto}
   .sync-shell{padding:12px 12px 14px;max-height:calc(100dvh - 14px);gap:10px}
+  .sync-head{order:1}
+  .sync-controls{order:2;position:sticky;top:0;z-index:5;background:var(--fw-bg,#edf3fe);box-shadow:0 8px 18px -18px rgba(8,15,35,.55)}
+  .sync-sides{order:3}
+  .sync-message{order:4}
+  .sync-hint{order:5}
   .sync-title{font-size:17px}
   .sync-sides{grid-template-columns:minmax(0,1fr)}
   .sync-controls{padding:9px 10px}
   .sync-progress{flex-basis:100%;order:5}
-  .sync-play{flex:1 1 auto}
+  .sync-play{flex:0 0 auto;min-width:70px;padding:8px 13px}
   .sync-audio{flex:1 1 auto;justify-content:flex-end}
+  .sync-refresh{flex:none}
 }
 @media(max-width:400px){
   .sync-pick-label{flex-basis:100%}
@@ -86,7 +96,7 @@ body.sync-open{overflow:hidden}
   .sync-side-foot .sync-adopt{flex:1 1 auto}
 }
 @media(pointer:coarse){
-  .sync-open-button,.sync-adopt,.sync-play,.sync-close,.sync-audio-button{min-height:44px}
+  .sync-open-button,.sync-adopt,.sync-play,.sync-close,.sync-audio-button,.sync-refresh{min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){
   .sync-entry *,.sync-dialog *{transition:none!important;animation:none!important}

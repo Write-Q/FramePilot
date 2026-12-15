@@ -234,6 +234,17 @@ node --test --experimental-test-isolation=none tests\editing-ux.test.cjs
 
 全量 `scripts.test_local`（含新增 4 个浏览器用例）：**570 passed / 5 skipped**（11 分 11 秒）；另资料库 pgvector 用例 1 passed、`studio-ui` + `editing-ux` 26/26、storyboard 去脚本夹具 6/6。环境与测试片说明见各阶段 devlog。
 
+### 4.13 R3 复核修正（REVIEW-3，2026-12-15）
+
+复核结论：四段主流程可进入内部试用；本轮按清单完成三项修正与测试维护，未新增功能/API/数据结构。详见 `docs/devlog/2026-12-15-frameow-r3-review3-fixes-01a268.md`。
+
+1. **选用待核对独立于弹窗**：采用请求按 `identity|shotKey` 保持待确认；Esc/关闭/切镜不取消核对，响应后按原上下文重读并更新候选、入口及同镜头弹窗；重读失败标为待核对、禁用重复采用，提供只读「刷新核对」。测试覆盖重读 503→刷新、延迟 POST 下 Esc 后立即重开、关闭后核对再重开、切镜后返回；按 `run.id` 断言（重开时已选候选重排 A），每次明确采用只发 1 次 POST。
+2. **项目可读 / 方案可用分离**：新增项目 200 + 方案 A 403 / B 503 组合用例；保留入口、去 board、分别提示无权/暂时无法确认，可重试或仅打开项目；不清本机历史；重试恢复带 board 链接与已校验方案名；正常状态不再重复长确认句；卡片/继续卡显示「方案 标题 · Vn」与项目短尾号/完整编号。
+3. **首屏与审片体验**：关系模式收起重复标题/工具/说明，窄屏再收起页签并让关系视图回到滚动区顶部；抽屉贴工作区底边。390×844 预览约 y=301–493、抽屉栏 727–786，中心命中镜头区；320×700 同样通过；切镜与关抽屉后再次通过；1440×900 预览约 y=440（此前约 613）。审片就绪条移到视频下方；≤700px 控件吸顶，390 首屏播放与进度条可见，滚动后仍可见。
+4. **测试产物**：首页/关系/同步三个浏览器脚本默认写 `.runtime/frameow-evidence`，pytest 包装默认写 `tmp_path/evidence`；仅显式 `FRAMEPILOT_EVIDENCE_DIR` 时更新归档截图。归档截图更新 31/33-34/36/40-43/50-52；服务端采用结果已核对进入 `/editing` 的 `selected_clips`（shot-1 恰一条、run_id 为最终采用 run，`timeline` 仍 null，未自动建时间线）。
+
+本轮验证：`test_frameow_home.py`、`test_storyboard_relations.py`、`test_video_sync_browser.py` 3 passed（79s，归档显式更新）；同步测试后续含编辑页核对再次通过（26.6s）。复核方原探针 `test_extra.py`（7s 有声 / 4s 无音轨，原 `probe.cjs`）复跑 **1 passed（14.77s）**：响应丢失后 1 POST / 1 核对 GET / 页面与服务端均选 A；B 延迟响应 + Esc 后 `reads 1 calls 2`，重开 `pair order BA`、服务端 B、无 pageerror；静音片提示判定 true。全量 `scripts.test_local` **570 passed / 5 skipped**（10 分 23 秒）；资料库 pgvector 1 passed；fixtures 6/6；`studio-ui` + `editing-ux` 26/26。默认跑测试不再写入或改动归档截图（显式 `FRAMEPILOT_EVIDENCE_DIR` 才更新）。
+
 其余页面与修复前截图不受影响。
 
 ## 5　风险与已知问题

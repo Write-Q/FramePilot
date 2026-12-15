@@ -17,7 +17,7 @@ from tests.test_storyboard_reviews import Reviewer
 from tests.test_storyboard_relations import BOARD
 
 
-def test_home_recent_projects_browser(database_url):
+def test_home_recent_projects_browser(database_url, tmp_path):
     node = shutil.which('node')
     if not node or subprocess.run([node, '-e', "require.resolve('playwright')"], capture_output=True).returncode:
         pytest.skip('需要 Node.js 和已安装的 Playwright')
@@ -35,7 +35,9 @@ def test_home_recent_projects_browser(database_url):
                 pytest.fail('首页测试服务启动失败')
             time.sleep(.05)
         result = subprocess.run([node, 'tests/frameow-home.test.cjs'],
-            cwd=Path(__file__).resolve().parents[1], env=dict(os.environ, FRAMEPILOT_UI_URL=f'http://127.0.0.1:{port}'),
+            cwd=Path(__file__).resolve().parents[1], env=dict(
+                os.environ, FRAMEPILOT_UI_URL=f'http://127.0.0.1:{port}',
+                FRAMEPILOT_EVIDENCE_DIR=os.environ.get('FRAMEPILOT_EVIDENCE_DIR') or str(tmp_path / 'evidence')),
             capture_output=True, encoding='utf-8', errors='replace', timeout=180)
         assert result.returncode == 0, result.stdout + result.stderr
     finally:

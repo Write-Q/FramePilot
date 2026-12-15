@@ -1,4 +1,9 @@
 const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const evidenceDir = process.env.FRAMEPILOT_EVIDENCE_DIR || '.runtime/frameow-evidence';
+fs.mkdirSync(evidenceDir, { recursive: true });
+const shot = name => path.join(evidenceDir, name);
 const assert = require('node:assert/strict');
 const base = process.env.FRAMEPILOT_UI_URL;
 const story = '小禾把唯一的钥匙交给阿林。小禾随后用这把钥匙打开门。';
@@ -75,6 +80,26 @@ const story = '小禾把唯一的钥匙交给阿林。小禾随后用这把钥�
     assert.equal(first.mediaKind, 'none');
     assert.deepEqual(first.endpoints, ['已是首镜 · 无前镜']);
     assert.equal(first.nextKey, 'shot-2');
+    const desktopGeometry = await page.evaluate(() => {
+      const media = document.querySelector('#relation-media').getBoundingClientRect();
+      const edit = document.querySelector('#relation-view [data-relation-action="edit"]').getBoundingClientRect();
+      const hit = document.elementFromPoint(media.left + media.width / 2, media.top + media.height / 2);
+      return {
+        media: { top: Math.round(media.top), bottom: Math.round(media.bottom), height: Math.round(media.height) },
+        edit: { top: Math.round(edit.top), bottom: Math.round(edit.bottom) },
+        hitStage: !!(hit && hit.closest && hit.closest('#relation-stage')),
+        drawerVisible: getComputedStyle(document.querySelector('#relation-drawer')).display !== 'none',
+        toolsHidden: getComputedStyle(document.querySelector('.studio-tools')).display === 'none',
+        overflow: document.documentElement.scrollWidth > innerWidth
+      };
+    });
+    assert.equal(desktopGeometry.overflow, false);
+    assert.equal(desktopGeometry.hitStage, true, `desktop preview centre hits the shot stage ${JSON.stringify(desktopGeometry)}`);
+    assert.equal(desktopGeometry.media.top < 620 && desktopGeometry.media.bottom <= 900, true, `desktop preview is pulled up and visible ${JSON.stringify(desktopGeometry)}`);
+    assert.equal(desktopGeometry.edit.top >= 0 && desktopGeometry.edit.bottom <= 900, true);
+    assert.equal(desktopGeometry.drawerVisible, false);
+    assert.equal(desktopGeometry.toolsHidden, true);
+    await page.screenshot({ path: shot('31-relations-1440.png') });
 
     // 2. 方向键切镜、首尾边界、邻镜点击；选镜复用原逻辑。
     await page.locator('#relation-stage').focus();
@@ -136,7 +161,7 @@ const story = '小禾把唯一的钥匙交给阿林。小禾随后用这把钥�
     await page.waitForFunction(() => document.querySelector('#relation-state')?.textContent.includes('历史版本 V1 · 只读'));
     const historyChips = await page.evaluate(() => [...document.querySelectorAll('.relation-shot-head .relation-chip')].map(n => n.textContent));
     assert.ok(historyChips.includes('历史版本 V1 · 只读'));
-    await page.screenshot({ path: 'docs/qa/frameow-ui-phase1/final/36-relations-history-readonly.png' });
+    await page.screenshot({ path: shot('36-relations-history-readonly.png') });
     await page.locator('#board-view-switch button[data-view="edit"]').click();
     await page.locator('#history-version').selectOption('2');
     await page.waitForFunction(() => document.querySelector('#board-version')?.textContent === 'V2');
@@ -216,35 +241,70 @@ const story = '小禾把唯一的钥匙交给阿林。小禾随后用这把钥�
     await p2.locator('#relation-view [data-relation-action="edit"]').click();
     await p2.waitForTimeout(400);
     assert.equal(await p2.locator('#board').getAttribute('data-board-view'), 'edit');
-    await p2.screenshot({ path: 'docs/qa/frameow-ui-phase1/final/34-relations-media-snapshot.png' });
+    await p2.screenshot({ path: shot('34-relations-media-snapshot.png') });
     await c2.close();
 
-    // 10. 390 宽：单镜头 + 底部抽屉（依据 / 邻镜），无横向溢出。
-    const c3 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-    await c3.addInitScript(() => { try { localStorage.setItem('framepilot:frameow:seen', '1'); localStorage.setItem('framepilot:frameow:mobile', 'workspace'); } catch (e) {} });
-    const p3 = await c3.newPage();
-    await p3.goto(relationUrl, { waitUntil: 'networkidle' });
-    await p3.waitForTimeout(1500);
-    await p3.getByRole('button', { name: '工作区' }).first().click();
-    await p3.waitForTimeout(400);
-    await p3.locator('#board-view-switch button[data-view="relations"]').click();
-    await p3.waitForFunction(() => document.querySelector('#relation-state')?.textContent.includes('第 1 / 3 镜'));
-    await p3.waitForTimeout(600);
-    assert.equal(await p3.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    assert.equal(await p3.evaluate(() => getComputedStyle(document.querySelector('#relation-evidence')).display), 'none');
-    assert.equal(await p3.locator('#relation-drawer').isVisible(), true);
-    await p3.locator('#relation-drawer [data-relation-tab="evidence"]').click();
-    await p3.waitForTimeout(300);
-    assert.equal(await p3.locator('#relation-drawer-evidence').isVisible(), true);
-    await p3.locator('#relation-drawer [data-relation-tab="neighbors"]').click();
-    await p3.waitForTimeout(300);
-    assert.equal(await p3.locator('#relation-drawer-neighbors [data-relation-neighbor="next"]').isVisible(), true);
-    assert.equal(await p3.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    await p3.locator('#relation-drawer [data-relation-action="drawer-toggle"]').click();
-    await p3.waitForTimeout(250);
-    assert.equal(await p3.locator('#relation-drawer-neighbors').isHidden(), true);
-    await p3.screenshot({ path: 'docs/qa/frameow-ui-phase1/final/33-relations-390-drawer.png' });
-    await c3.close();
+    // 10. 390 / 320 宽：单镜头优先 + 底部抽屉（依据 / 邻镜），首屏预览不被抽屉遮挡。
+    for (const [width, height] of [[390, 844], [320, 700]]) {
+      const c3 = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true });
+      await c3.addInitScript(() => { try { localStorage.setItem('framepilot:frameow:seen', '1'); localStorage.setItem('framepilot:frameow:mobile', 'workspace'); } catch (e) {} });
+      const p3 = await c3.newPage();
+      const errors3 = [];
+      p3.on('pageerror', error => errors3.push(error.message));
+      await p3.goto(relationUrl, { waitUntil: 'networkidle' });
+      await p3.waitForTimeout(1500);
+      await p3.getByRole('button', { name: '工作区' }).first().click();
+      await p3.waitForTimeout(400);
+      await p3.locator('#board-view-switch button[data-view="relations"]').click();
+      await p3.waitForFunction(() => document.querySelector('#relation-state')?.textContent.includes('第 1 / 3 镜'));
+      await p3.waitForTimeout(650);
+      const geometry = () => p3.evaluate(() => {
+        const media = document.querySelector('#relation-media').getBoundingClientRect();
+        const drawer = document.querySelector('#relation-drawer').getBoundingClientRect();
+        const edit = document.querySelector('#relation-view [data-relation-action="edit"]').getBoundingClientRect();
+        const hit = document.elementFromPoint(media.left + media.width / 2, media.top + media.height / 2);
+        return {
+          media: { top: Math.round(media.top), bottom: Math.round(media.bottom), height: Math.round(media.height) },
+          drawerTop: Math.round(drawer.top), edit: { top: Math.round(edit.top), bottom: Math.round(edit.bottom) },
+          hitStage: !!(hit && hit.closest && hit.closest('#relation-stage')),
+          previewVisible: media.top >= 0 && media.bottom <= innerHeight + 1 && media.height > 40,
+          aboveDrawer: media.bottom <= drawer.top + 1,
+          actionsVisible: edit.top >= 0 && edit.bottom <= innerHeight,
+          overflow: document.documentElement.scrollWidth > innerWidth
+        };
+      });
+      const first = await geometry();
+      assert.equal(first.overflow, false, `${width}: no horizontal overflow`);
+      assert.equal(first.previewVisible, true, `${width}: preview visible on first entry ${JSON.stringify(first)}`);
+      assert.equal(first.aboveDrawer, true, `${width}: collapsed drawer must not cover the preview ${JSON.stringify(first)}`);
+      assert.equal(first.hitStage, true, `${width}: preview centre hits the shot stage ${JSON.stringify(first)}`);
+      assert.equal(first.actionsVisible, true, `${width}: edit/review actions visible on first entry ${JSON.stringify(first)}`);
+      assert.equal(await p3.locator('#relation-drawer').isVisible(), true);
+      assert.equal(await p3.evaluate(() => getComputedStyle(document.querySelector('#relation-evidence')).display), 'none');
+      await p3.screenshot({ path: shot(`33-relations-${width}-first.png`) });
+      // 切镜后仍在首屏可见、中心命中镜头。
+      await p3.locator('#relation-stage').focus();
+      await p3.keyboard.press('ArrowRight');
+      await p3.waitForFunction(() => document.querySelector('#relation-state')?.textContent.includes('第 2 / 3 镜'));
+      await p3.waitForTimeout(550);
+      const switched = await geometry();
+      assert.equal(switched.previewVisible && switched.aboveDrawer && switched.hitStage && switched.actionsVisible, true, `${width}: preview after shot switch ${JSON.stringify(switched)}`);
+      // 展开依据 / 邻镜，再收起；收起后预览与主要操作回到可见区。
+      await p3.locator('#relation-drawer [data-relation-tab="evidence"]').click();
+      await p3.waitForTimeout(350);
+      assert.equal(await p3.locator('#relation-drawer-evidence').isVisible(), true);
+      await p3.screenshot({ path: shot(`33-relations-${width}-drawer.png`) });
+      await p3.locator('#relation-drawer [data-relation-tab="neighbors"]').click();
+      await p3.waitForTimeout(350);
+      assert.equal(await p3.locator('#relation-drawer-neighbors [data-relation-neighbor="next"]').isVisible(), true);
+      await p3.locator('#relation-drawer [data-relation-action="drawer-toggle"]').click();
+      await p3.waitForTimeout(550);
+      assert.equal(await p3.locator('#relation-drawer-neighbors').isHidden(), true);
+      const closed = await geometry();
+      assert.equal(closed.previewVisible && closed.aboveDrawer && closed.hitStage && closed.actionsVisible && !closed.overflow, true, `${width}: preview after closing drawer ${JSON.stringify(closed)}`);
+      assert.deepEqual(errors3, []);
+      await c3.close();
+    }
 
     // 11. 手工方案：不显示生成时参考资料，也不借用任何运行记录。
     const c4 = await browser.newContext({ viewport: { width: 1280, height: 800 } });

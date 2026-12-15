@@ -54,9 +54,10 @@
     const info = infoOf(row);
     if (info.status === 'checking') return { text: '正在确认项目状态…', tone: 'checking' };
     if (info.status === 'valid') {
-      return info.boardCleared
-        ? { text: '已确认项目；原分镜方案不可用，将回到方案选择。', tone: 'warn' }
-        : { text: '已确认：项目可读取，名称与最近位置有效。', tone: 'ok' };
+      if (info.boardForbidden) return { text: '项目可读；分镜方案无权读取，已去掉旧方案链接，请重新选择方案。', tone: 'warn' };
+      if (info.boardCleared) return { text: '项目可读；原分镜方案已失效，已去掉旧方案链接，请重新选择方案。', tone: 'warn' };
+      if (info.boardUnverified) return { text: '项目可打开，暂时无法确认上次方案；已先去掉旧方案链接，可重新确认或仅打开项目。', tone: 'warn' };
+      return { text: '', tone: 'ok' };
     }
     if (info.status === 'missing') return { text: info.note || '项目不存在或已被删除，无法继续。', tone: 'bad' };
     if (info.status === 'forbidden') return { text: info.note || '没有权限访问这个项目，无法继续。', tone: 'bad' };
@@ -72,17 +73,20 @@
   }
   function stateLine(row) {
     const desc = stateDescription(row);
+    if (!desc.text) return null;
     return el('p', desc.text, 'home-state home-state-' + desc.tone);
   }
   function actionsFor(row, primaryLabel) {
     const info = infoOf(row);
     const box = el('div', undefined, 'home-card-actions');
+    const boardIssue = info.status === 'valid' && (info.boardCleared || info.boardForbidden || info.boardUnverified);
     if (info.status === 'checking') {
       const wait = el('span', '确认中…', 'home-action-disabled');
       wait.setAttribute('aria-disabled', 'true');
       box.append(wait);
     } else if (info.status === 'valid' || info.status === 'unknown') {
-      const link = el('a', info.status === 'unknown' ? '仍要打开' : primaryLabel, 'home-open-button');
+      const label = info.status === 'unknown' ? '仍要打开' : boardIssue ? ((row.stage === 'board' || row.stage === 'editing') ? '重新选择方案' : '仅打开项目') : primaryLabel;
+      const link = el('a', label, 'home-open-button');
       link.href = rowHref(row);
       link.dataset.open = row.id;
       box.append(link);
@@ -91,7 +95,7 @@
       off.setAttribute('aria-disabled', 'true');
       box.append(off);
     }
-    if (['missing', 'forbidden', 'mismatch', 'unknown'].includes(info.status)) {
+    if (['missing', 'forbidden', 'mismatch', 'unknown'].includes(info.status) || boardIssue) {
       const retry = el('button', '重新确认', 'home-secondary');
       retry.type = 'button'; retry.dataset.retry = row.id;
       box.append(retry);
@@ -113,8 +117,8 @@
     card.setAttribute('aria-labelledby', 'home-continue-title');
     const head = el('div', undefined, 'home-continue-head');
     head.append(el('span', '继续上次', 'home-continue-eyebrow'));
-    const badge = el('span', desc.tone === 'ok' ? '已确认' : desc.tone === 'checking' ? '确认中' : desc.tone === 'bad' ? '无法继续' : '待确认', 'home-state-badge');
-    badge.dataset.tone = desc.tone;
+    const badge = el('span', info.status === 'valid' ? '已确认' : desc.tone === 'checking' ? '确认中' : desc.tone === 'bad' ? '无法继续' : '待核对', 'home-state-badge');
+    badge.dataset.tone = info.status === 'valid' ? 'ok' : desc.tone;
     head.append(badge);
     const title = el('h2', rowLabel(row), 'home-continue-title');
     title.id = 'home-continue-title';
@@ -123,13 +127,15 @@
     const time = el('span', timeText(row.at), 'home-continue-time');
     time.title = fullTime(row.at);
     meta.append(time);
+    if (info.boardTitle) meta.append(el('span', '·', 'home-meta-sep'), el('span', '方案 ' + info.boardTitle + (info.boardVersion ? ' · V' + info.boardVersion : ''), 'home-board-name'));
     const code = el('code', row.id, 'home-continue-id');
     code.title = '项目编号';
     meta.append(code);
-    const descLine = el('p', desc.text, 'home-continue-state');
     const footer = el('div', undefined, 'home-continue-foot');
     footer.append(actionsFor(row, '继续打开'));
-    card.append(head, title, meta, descLine, footer);
+    card.append(head, title, meta);
+    if (desc.text) card.append(el('p', desc.text, 'home-continue-state'));
+    card.append(footer);
     host.replaceChildren(card);
     host.hidden = false;
   }
@@ -147,9 +153,14 @@
     const meta = el('p', undefined, 'home-card-meta');
     const time = el('span', timeText(row.at));
     time.title = fullTime(row.at);
-    meta.append(time, el('span', '·', 'home-meta-sep'), el('code', row.id.slice(0, 12) + (row.id.length > 12 ? '…' : ''), 'home-card-id'));
+    meta.append(time);
+    if (info.boardTitle) meta.append(el('span', '·', 'home-meta-sep'), el('span', '方案 ' + info.boardTitle + (info.boardVersion ? ' · V' + info.boardVersion : ''), 'home-board-name'));
+    meta.append(el('span', '·', 'home-meta-sep'), el('code', row.id.slice(0, 12) + (row.id.length > 12 ? '…' : ''), 'home-card-id'));
     if (row.stage && !STAGES[row.stage]) meta.append(el('span', '· 位置未记录', 'home-meta-sep'));
-    card.append(head, meta, stateLine(row), actionsFor(row, '继续打开'));
+    const line = stateLine(row);
+    card.append(head, meta);
+    if (line) card.append(line);
+    card.append(actionsFor(row, '继续打开'));
     return card;
   }
 
@@ -187,16 +198,31 @@
       let label = confirmTitle(value) || row.label || '';
       let board = row.board || '';
       let boardCleared = false;
+      let boardForbidden = false;
+      let boardUnverified = false;
+      let boardTitle = '';
+      let boardVersion = null;
       if (row.stage && row.stage !== 'writer' && board) {
         try {
           const br = await fetch('/api/production/projects/' + encodeURIComponent(row.id) + '/storyboards', { headers: { Accept: 'application/json' }, signal: controller.signal });
           if (br.ok) {
-            const boards = await br.json();
-            if (Array.isArray(boards) && !boards.some(item => item && item.id === board)) { board = ''; boardCleared = true; }
+            let boards = null;
+            try { boards = await br.json(); } catch (e) { boards = null; }
+            if (Array.isArray(boards)) {
+              const found = boards.find(item => item && item.id === board);
+              if (found) {
+                boardTitle = String(found.content?.title || '').trim();
+                boardVersion = Number.isFinite(found.version) ? found.version : null;
+              } else { board = ''; boardCleared = true; }
+            } else { board = ''; boardUnverified = true; }
+          } else if (br.status === 403 || br.status === 401) {
+            board = ''; boardForbidden = true;
+          } else {
+            board = ''; boardUnverified = true;
           }
-        } catch (e) {}
+        } catch (e) { board = ''; boardUnverified = true; }
       }
-      return { status: 'valid', label, board, boardCleared };
+      return { status: 'valid', label, board, boardCleared, boardForbidden, boardUnverified, boardTitle, boardVersion };
     } catch (error) {
       return { status: 'unknown', note: error.name === 'AbortError' ? '确认超时（7 秒）；可以重试，或仍要打开交由目标页校验。' : '无法连接服务确认项目；可以重试，或仍要打开交由目标页校验。' };
     } finally { clearTimeout(timer); }

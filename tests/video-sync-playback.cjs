@@ -1,4 +1,9 @@
 const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const evidenceDir = process.env.FRAMEPILOT_EVIDENCE_DIR || '.runtime/frameow-evidence';
+fs.mkdirSync(evidenceDir, { recursive: true });
+const shot = name => path.join(evidenceDir, name);
 const assert = require('node:assert/strict');
 const [base, project, board] = process.argv.slice(2);
 const url = `${base}/storyboard?project=${project}&board=${board}`;
@@ -54,7 +59,12 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
       subtitle: document.querySelector('#sync-subtitle').textContent,
       playDisabled: document.querySelector('[data-sync-action="play"]').disabled,
       adopt: [...document.querySelectorAll('[data-sync-adopt]')].map(b => ({ side: b.dataset.syncAdopt, text: b.textContent, disabled: b.disabled })),
-      statuses: [...document.querySelectorAll('[data-sync-status]')].map(n => n.textContent)
+      statuses: [...document.querySelectorAll('[data-sync-status]')].map(n => n.textContent),
+      statusBelowStage: (() => {
+        const stage = document.querySelector('.sync-stage')?.getBoundingClientRect();
+        const status = document.querySelector('[data-sync-status]')?.getBoundingClientRect();
+        return stage && status ? status.top >= stage.bottom - 1 : false;
+      })()
     }));
     assert.match(init.title, /同步审片 · 镜 01 · shot-1/);
     assert.match(init.subtitle, /V1/);
@@ -68,7 +78,8 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     assert.equal(initVideos.filter(v => !v.muted).length, 1, 'exactly one side audible');
     assert.ok(init.adopt.every(a => !a.disabled), 'both adopt buttons enabled when selectable and ready');
     assert.ok(init.statuses.every(t => /已就绪/.test(t)));
-    await page.screenshot({ path: 'docs/qa/frameow-ui-phase1/final/50-sync-review.png' });
+    assert.equal(init.statusBelowStage, true, 'ready status sits below the video, not over subtitles');
+    await page.screenshot({ path: shot('50-sync-review.png') });
 
     // 2. 同步播放：采样稳定段偏差，随后短片到片尾保持末帧、长片继续。
     await page.locator('[data-sync-action="play"]').click();
@@ -185,10 +196,15 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     const posts = [];
     const gets = [];
     page.on('request', request => { if (request.method() === 'GET' && /video-runs\?version=/.test(request.url())) gets.push(request.url()); });
-    await page.route('**/video-runs/*/select', route => {
+    await page.route('**/video-runs/*/select', async route => {
       posts.push({ url: route.request().url(), body: route.request().postDataJSON() });
       if (mode === 'conflict') return route.fulfill({ status: 409, json: { detail: '版本已改变' } });
       if (mode === 'abort') return route.abort();
+      if (mode === 'delay') {
+        const response = await route.fetch();
+        await new Promise(resolve => setTimeout(resolve, 480));
+        return route.fulfill({ response });
+      }
       return route.continue();
     });
     const pair = (await state()).pair;
@@ -239,6 +255,134 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     assert.equal(afterAdopt.selections.length, 1, 'server keeps only one current selection');
     assert.equal(afterAdopt.runs.filter(run => run.selected).length, 1);
     assert.equal(afterAdopt.runs.find(run => run.selected).id, pairIds[1]);
+
+    // 7b. 采用请求独立于弹窗生命周期：重读失败、Esc/关闭后核对、切镜后返回。
+    // 注意：重开弹窗时会让已选候选排在 A，因此跨弹窗断言一律按 run.id 映射，不依赖 A/B 字母。
+    const apiRuns = async () => (await page.request.get(`${base}/api/production/projects/${project}/storyboards/${board}/video-runs?version=1`)).json();
+    const sideForRun = async runId => { const st = await state(); return st.pair.a === runId ? 'a' : st.pair.b === runId ? 'b' : null; };
+    let failNextRunsGet = false;
+    await page.route('**/video-runs?version=1', async route => {
+      if (failNextRunsGet) { failNextRunsGet = false; return route.fulfill({ status: 503, json: { detail: '临时不可用' } }); }
+      return route.continue();
+    });
+    // (a) 重读失败：明确待核对、禁用重复采用、只读刷新核对（不再 POST）。
+    const targetA = pairIds[0];
+    const sideA = await sideForRun(targetA);
+    const otherA = sideA === 'a' ? 'b' : 'a';
+    const postsBeforeReloadFail = posts.length;
+    failNextRunsGet = true;
+    await page.locator(`[data-sync-adopt="${sideA}"]`).click();
+    await page.waitForFunction(() => {
+      const s = window.StoryboardVideo.sync.state();
+      return s && !s.adoptBusy && /待核对|无法确认/.test(document.querySelector('[data-sync-message]').textContent);
+    });
+    const reloadFail = await page.evaluate(() => ({
+      msg: document.querySelector('[data-sync-message]').textContent,
+      adoptDisabled: [...document.querySelectorAll('[data-sync-adopt]')].map(b => b.disabled),
+      refreshVisible: !document.querySelector('[data-sync-action="refresh"]').hidden,
+      refreshDisabled: document.querySelector('[data-sync-action="refresh"]').disabled
+    }));
+    assert.match(reloadFail.msg, /待核对|无法确认/);
+    assert.ok(reloadFail.adoptDisabled.every(Boolean), 'adopt disabled while verification is pending');
+    assert.equal(reloadFail.refreshVisible, true);
+    assert.equal(reloadFail.refreshDisabled, false);
+    assert.equal(posts.length, postsBeforeReloadFail + 1);
+    let serverRuns = await apiRuns();
+    assert.equal(serverRuns.runs.find(run => run.selected).id, targetA, 'POST applied on server before re-read failed');
+    await page.locator('[data-sync-action="refresh"]').click();
+    await page.waitForFunction(() => {
+      const s = window.StoryboardVideo.sync.state();
+      return s && !s.refreshing && /已只读重新读取/.test(document.querySelector('[data-sync-message]').textContent);
+    });
+    const sideAAfter = await sideForRun(targetA);
+    assert.equal(await page.locator(`[data-sync-adopt="${sideAAfter}"]`).textContent(), '当前已采用');
+    assert.equal(await page.locator(`[data-sync-adopt="${sideAAfter}"]`).isDisabled(), true);
+    assert.equal(await page.locator(`[data-sync-adopt="${sideAAfter === 'a' ? 'b' : 'a'}"]`).isEnabled(), true);
+    assert.equal(await page.locator('[data-sync-action="refresh"]').isHidden(), true);
+    assert.equal(posts.length, postsBeforeReloadFail + 1, 'read-only refresh never re-submits adoption');
+
+    // (b) Esc 关窗后立即重开：响应稍后到达时仍核对并更新页面（按 run.id）。
+    mode = 'delay';
+    const targetB = pairIds[1];
+    const sideB = await sideForRun(targetB);
+    const postsBeforeEsc = posts.length;
+    const getsBeforeEsc = gets.length;
+    await page.locator(`[data-sync-adopt="${sideB}"]`).click();
+    await page.waitForFunction(side => window.StoryboardVideo.sync.state()?.adoptBusy === side, sideB);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('#sync-review-dialog'));
+    await page.locator('#sync-review-entry [data-sync-open="shot-1"]').click();
+    await page.waitForSelector('#sync-review-dialog');
+    await waitReady();
+    await page.waitForFunction(() => /核对中|等待/.test(document.querySelector('[data-sync-message]').textContent));
+    const sideBReopen = await sideForRun(targetB);
+    assert.equal(await page.locator(`[data-sync-adopt="${sideBReopen}"]`).isDisabled(), true, 'reopened dialog blocks duplicate adopt while pending');
+    await page.waitForFunction(() => /已采用候选/.test(document.querySelector('[data-sync-message]').textContent), null, { timeout: 6000 });
+    assert.equal(posts.length, postsBeforeEsc + 1, 'exactly one POST for the explicit adoption');
+    assert.ok(gets.length > getsBeforeEsc, 'verification GET continues after dialog closed and reopened');
+    serverRuns = await apiRuns();
+    assert.equal(serverRuns.runs.find(run => run.selected).id, targetB);
+    const sideBSettled = await sideForRun(targetB);
+    assert.equal(await page.locator(`[data-sync-adopt="${sideBSettled}"]`).textContent(), '当前已采用');
+    assert.equal(await page.locator(`[data-sync-adopt="${sideBSettled === 'a' ? 'b' : 'a'}"]`).isEnabled(), true);
+
+    // (c) 关闭按钮关窗，响应到达并核对完成后重开：页面以核对后的状态显示（已选候选重开后会排在 A）。
+    await page.locator('.sync-close').click();
+    await page.waitForFunction(() => !document.querySelector('#sync-review-dialog'));
+    const postsBeforeClose = posts.length;
+    await page.locator('#sync-review-entry [data-sync-open="shot-1"]').click();
+    await page.waitForSelector('#sync-review-dialog');
+    await waitReady();
+    const targetC = pairIds[0];
+    const sideC = await sideForRun(targetC);
+    assert.equal(await page.locator(`[data-sync-adopt="${sideC}"]`).isEnabled(), true);
+    await page.locator(`[data-sync-adopt="${sideC}"]`).click();
+    await page.waitForFunction(side => window.StoryboardVideo.sync.state()?.adoptBusy === side, sideC);
+    await page.locator('.sync-close').click();
+    await page.waitForFunction(() => !document.querySelector('#sync-review-dialog'));
+    await page.waitForTimeout(1100);
+    serverRuns = await apiRuns();
+    assert.equal(serverRuns.runs.find(run => run.selected).id, targetC);
+    assert.equal(posts.length, postsBeforeClose + 1);
+    const getsBeforeReopen = gets.length;
+    await page.locator('#sync-review-entry [data-sync-open="shot-1"]').click();
+    await page.waitForSelector('#sync-review-dialog');
+    await waitReady();
+    const reopenedC = await state();
+    assert.equal(reopenedC.pair.a, targetC, 'reopened dialog orders the selected candidate first');
+    assert.equal(await page.locator('[data-sync-adopt="a"]').textContent(), '当前已采用');
+    assert.equal(await page.locator('[data-sync-adopt="a"]').isDisabled(), true);
+    assert.equal(await page.locator('[data-sync-adopt="b"]').isEnabled(), true);
+    assert.equal(gets.length, getsBeforeReopen, 'already-verified page state is reused when reopening');
+
+    // (d) 采用响应未回时切镜，返回后记录与页面一致（按 run.id）。
+    await page.locator('.sync-close').click();
+    await page.waitForFunction(() => !document.querySelector('#sync-review-dialog'));
+    const targetD = pairIds[1];
+    const postsBeforeShot = posts.length;
+    await page.locator('#sync-review-entry [data-sync-open="shot-1"]').click();
+    await page.waitForSelector('#sync-review-dialog');
+    await waitReady();
+    const sideD = await sideForRun(targetD);
+    await page.locator(`[data-sync-adopt="${sideD}"]`).click();
+    await page.waitForFunction(side => window.StoryboardVideo.sync.state()?.adoptBusy === side, sideD);
+    await page.evaluate(() => window.FramePilotWorkspace.selectShot(1));
+    await page.waitForFunction(() => !document.querySelector('#sync-review-dialog'));
+    await page.waitForTimeout(1100);
+    serverRuns = await apiRuns();
+    assert.equal(serverRuns.runs.find(run => run.selected).id, targetD);
+    await page.evaluate(() => window.FramePilotWorkspace.selectShot(0));
+    await page.waitForTimeout(350);
+    await page.locator('#sync-review-entry [data-sync-open="shot-1"]').click();
+    await page.waitForSelector('#sync-review-dialog');
+    await waitReady();
+    const reopenedD = await state();
+    assert.equal(reopenedD.pair.a, targetD, 'returning to the shot shows the verified selected run');
+    assert.equal(await page.locator('[data-sync-adopt="a"]').textContent(), '当前已采用');
+    assert.equal(await page.locator('[data-sync-adopt="b"]').isEnabled(), true);
+    assert.equal(posts.length, postsBeforeShot + 1);
+    mode = 'normal';
+
     // 仅发生 select 与只读 GET：不触发审核/检查/时间线接口。
     const writes = [];
     page.on('request', request => {
@@ -267,7 +411,7 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     assert.ok(await page.evaluate(() => window.__pauseCalls) > 0, 'shot switch pauses playback before cleanup');
     assert.equal(await page.evaluate(() => selected), 1);
     assert.equal(await page.evaluate(() => document.body.classList.contains('sync-open')), false);
-    await page.screenshot({ path: 'docs/qa/frameow-ui-phase1/final/52-sync-shot-2.png' });
+    await page.screenshot({ path: shot('52-sync-shot-2.png') });
 
     // 9. 外部刷新与 Esc：停止播放并清理；重新打开正常。
     await page.getByRole('button', { name: '视频与检查', exact: true }).click();
@@ -288,7 +432,20 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     assert.equal(await page.evaluate(() => window.StoryboardVideo.sync.state()), null);
     assert.equal(await page.evaluate(() => document.body.classList.contains('sync-open')), false);
 
-    // 10. 390 宽：弹层单列、无横向溢出。
+    // 9b. 从剪辑页核对结果：最终采用的 B 成为剪辑选片，未自动生成时间线或改写既有记录。
+    const editingData = await (await page.request.get(`${base}/api/production/projects/${project}/storyboards/${board}/editing`)).json();
+    const editingClips = (editingData.selected_clips || []).filter(clip => clip.shot_key === 'shot-1');
+    assert.equal(editingClips.length, 1, 'editing sees exactly one selected clip for shot-1');
+    assert.equal(editingClips[0].run_id, targetD, 'the explicitly adopted candidate is the clip used by editing');
+    assert.equal(editingData.timeline, null, 'adoption does not create or rewrite a saved timeline');
+    const editPage = await ctx.newPage();
+    await editPage.goto(`${base}/editing?project=${project}&board=${board}`, { waitUntil: 'networkidle' });
+    await editPage.waitForFunction(() => document.querySelector('#source-state')?.textContent.includes('已确认'));
+    assert.equal(await editPage.locator('#error').isHidden(), true);
+    assert.equal(await editPage.locator('#board-picker').count(), 0);
+    await editPage.close();
+
+    // 10. 390 宽：弹层单列、无横向溢出；播放与拖动条首屏可见并吸顶。
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(400);
     await openSync();
@@ -296,7 +453,34 @@ const url = `${base}/storyboard?project=${project}&board=${board}`;
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     const mobileCols = await page.evaluate(() => getComputedStyle(document.querySelector('.sync-sides')).gridTemplateColumns.split(' ').length);
     assert.equal(mobileCols, 1, 'mobile dialog stacks both candidates');
-    await page.screenshot({ path: 'docs/qa/frameow-ui-phase1/final/51-sync-mobile.png' });
+    const mobileControls = await page.evaluate(() => {
+      const play = document.querySelector('[data-sync-action="play"]').getBoundingClientRect();
+      const slider = document.querySelector('#sync-progress').getBoundingClientRect();
+      const controls = document.querySelector('.sync-controls');
+      return {
+        play: { top: Math.round(play.top), bottom: Math.round(play.bottom) },
+        slider: { top: Math.round(slider.top), bottom: Math.round(slider.bottom) },
+        position: getComputedStyle(controls).position,
+        innerHeight
+      };
+    });
+    const inViewport = rect => rect.top >= 0 && rect.bottom <= mobileControls.innerHeight + 1;
+    assert.equal(inViewport(mobileControls.play), true, `mobile play button visible on first screen ${JSON.stringify(mobileControls)}`);
+    assert.equal(inViewport(mobileControls.slider), true, `mobile progress slider visible on first screen ${JSON.stringify(mobileControls)}`);
+    assert.equal(mobileControls.position, 'sticky');
+    await page.evaluate(() => { const shell = document.querySelector('.sync-shell'); if (shell) shell.scrollTop = 460; });
+    await page.waitForTimeout(250);
+    const stickyPlay = await page.evaluate(() => {
+      const play = document.querySelector('[data-sync-action="play"]').getBoundingClientRect();
+      const slider = document.querySelector('#sync-progress').getBoundingClientRect();
+      return { play: { top: Math.round(play.top), bottom: Math.round(play.bottom) }, slider: { top: Math.round(slider.top), bottom: Math.round(slider.bottom) }, innerHeight, scroll: document.querySelector('.sync-shell').scrollTop };
+    });
+    assert.equal(stickyPlay.scroll > 100, true, 'mobile dialog actually scrolled');
+    assert.equal(inViewport(stickyPlay.play), true, `play controls stay visible while scrolling ${JSON.stringify(stickyPlay)}`);
+    assert.equal(inViewport(stickyPlay.slider), true, `slider stays visible while scrolling ${JSON.stringify(stickyPlay)}`);
+    await page.evaluate(() => { const shell = document.querySelector('.sync-shell'); if (shell) shell.scrollTop = 0; });
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: shot('51-sync-mobile.png') });
     await page.locator('.sync-close').click();
     await page.waitForFunction(() => !document.querySelector('#sync-review-dialog'));
     await ctx.close();

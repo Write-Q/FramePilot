@@ -214,6 +214,7 @@
     const previous = state.mode;
     state.mode = mode;
     board.dataset.boardView = mode;
+    document.body.classList.toggle('fw-relations-mode', mode === 'relations');
     relationView.hidden = mode !== 'relations';
     updateSwitch();
     if (mode === 'relations') {
@@ -222,6 +223,7 @@
       else render(true);
       updateAssistantAction();
       try { stage.focus({ preventScroll: true }); } catch (e) {}
+      requestAnimationFrame(revealStage);
     } else {
       pauseVideo();
       state.video = null;
@@ -249,6 +251,7 @@
     if (name === 'edit') setMode('edit');
     else if (name === 'review') {
       pauseVideo();
+      if (isCompact()) setMode('edit', { silent: true });
       if (clickStageTab('文字审核')) {
         setTimeout(() => {
           const panel = $('model-review-panel') || document.querySelector('.review');
@@ -261,11 +264,22 @@
     } else if (name === 'drawer-toggle') {
       state.drawerOpen = !state.drawerOpen;
       render(true);
+      if (!state.drawerOpen) requestAnimationFrame(revealStage);
     } else if (name === 'goto-media') {
+      if (isCompact()) setMode('edit', { silent: true });
       if (clickStageTab('图片素材')) setTimeout(() => $('media-panel')?.scrollIntoView({ block: 'start' }), 60);
     } else if (name === 'goto-video') {
+      if (isCompact()) setMode('edit', { silent: true });
       if (clickStageTab('视频与检查')) setTimeout(() => $('video-runtime-panel')?.scrollIntoView({ block: 'start' }), 60);
     }
+  }
+  function isCompact() { return relationView.clientWidth > 0 && relationView.clientWidth < 820; }
+  function revealStage() {
+    if (state.mode !== 'relations' || !relationView || relationView.clientWidth >= 820) return;
+    try {
+      const rect = relationView.getBoundingClientRect();
+      if (rect.top < 0 || rect.top > 130) relationView.scrollIntoView({ block: 'start' });
+    } catch (e) {}
   }
   function clickStageTab(label) {
     const tabs = [...document.querySelectorAll('.studio-stage-tabs button')];
@@ -604,7 +618,7 @@
     }
     state.notice = '';
     state.stale = false;
-    requestAnimationFrame(() => { try { stage.focus({ preventScroll: true }); } catch (e) {} });
+    requestAnimationFrame(() => { try { stage.focus({ preventScroll: true }); } catch (e) {} revealStage(); });
     return true;
   }
   function onKeyDown(event) {

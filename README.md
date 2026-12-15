@@ -8,7 +8,7 @@
 
 工作台采用「帧知喵见 / 帧喵 / Frameow」品牌与六套外观主题：项目首页 `/home`（本机最近打开）、剧本 `/`、创作板 `/storyboard`、资料库 `/static/data.html?project=…`、剪辑 `/editing`、互动故事 `/play`，以及模型设置 `/settings` 与项目任务 `/tasks?project=…`。顶栏提供项目切换、阶段导航、指令面板（Ctrl / ⌘ K）、主题和设置入口；首次冷启动播放可跳过的品牌开屏，深链接、刷新与减少动态效果直接进入。主题选择保存在本机 `framepilot:frameow:theme`。
 
-2026-12-15 新增：创作板可切换「关系视图 / 参数编辑」，关系视图只读呈现剧本原句、生成时参考资料、已有视觉参考与前后镜头（390/320 为单镜头 + 底部抽屉）；`/home` 只列本机确认过的最近记录，支持继续、按编号打开、新建与失效/无权/身份变更/存储禁用恢复；视频面板提供同镜头两条当前版本成功视频的同步审片（较长片为时钟、短片持末帧、单路有声、明确点击采用并重新核对）。入口与操作均不新增写接口，仍保留原编辑/确认/审查/保存/选用路径。
+2026-12-15 新增：创作板可切换「关系视图 / 参数编辑」，关系视图只读呈现剧本原句、生成时参考资料、已有视觉参考与前后镜头（390/320 紧凑首屏 + 底部抽屉，预览与返回编辑/去审查首屏可见）；`/home` 只列本机确认过的最近记录，项目可读与方案可用分开确认（方案 403/失效去 board 并提示重选，超时/5xx 可重试或仅打开项目，不清本机历史），并显示已校验方案名；视频面板提供同镜头两条当前版本成功视频的同步审片（较长片为时钟、短片持末帧、单路有声、就绪条不遮画面、移动端控制条吸顶）。采用请求的核对独立于弹窗生命周期：关窗/切镜后仍按项目+方案+版本+镜头核对并刷新，重读失败标为待核对、禁用重复采用并提供只读「刷新核对」。入口与操作均不新增写接口，仍保留原编辑/确认/审查/保存/选用路径。
 
 设计与文案依据见 [`docs/design/2026-12-13-frameow-ui-kit-01a268`](docs/design/2026-12-13-frameow-ui-kit-01a268/README.md)，实施边界与暂缓项见[实施说明](docs/design/2026-12-13-frameow-implementation-01a268.md)。界面资产（Logo、图标、开屏视频、探头猫）位于 `app/static/brand/`，共享主题与外壳位于 `app/static/frameow/`。仍暂缓：全局项目目录与权限、创作板自由连线/平移缩放、移动端完整时间线编辑（缺少服务端数据模型或接口，保留原入口）；同步审片未做长视频与弱网实测，静音提示为浏览器端最佳努力判断。
 
@@ -122,6 +122,7 @@ $env:NODE_PATH = (Resolve-Path .runtime/browser-tests/node_modules).Path
 如需使用已有 Chromium，可设置 `FRAMEPILOT_CHROME` 为可执行文件路径；`FRAMEPILOT_UI_ARTIFACTS` 可指定浏览器截图输出目录。
 
 界面新增的独立浏览器用例（均用临时数据库、模型替身与本地 Edge/Chromium，不产生模型费用）：`tests/test_frameow_recent.py`（项目下拉 board 与最近记录）、`tests/test_frameow_home.py`（本机首页）、`tests/test_storyboard_relations.py`（关系视图与移动抽屉）、`tests/test_video_sync_browser.py`（1s/2s 真实 H.264/AAC 测试片的同步审片、冲突/未知核对与清理）。
+浏览器用例默认把截图写到 `.runtime/frameow-evidence`（pytest 包装写临时目录），不会改动归档；需要更新 `docs/qa/frameow-ui-phase1/final` 时显式设置 `FRAMEPILOT_EVIDENCE_DIR`。
 
 阅读顺序：`domain.py → workflow.py → service.py → models.py/storage.py → provider.py → main.py`。
 字段与关键函数已补充中文注释。当前按本页和[迁移说明](docs/postgresql.md)使用 PostgreSQL 单库。已确定的[双数据库架构](docs/architecture.md)由 MySQL 承载 VideoAgent，PostgreSQL 承载 DataAgent，按阶段实施。

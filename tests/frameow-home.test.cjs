@@ -1,4 +1,9 @@
 const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const evidenceDir = process.env.FRAMEPILOT_EVIDENCE_DIR || '.runtime/frameow-evidence';
+fs.mkdirSync(evidenceDir, { recursive: true });
+const shot = name => path.join(evidenceDir, name);
 const assert = require('node:assert/strict');
 const base = process.env.FRAMEPILOT_UI_URL;
 const story = '小禾把唯一的钥匙交给阿林。小禾随后用这把钥匙打开门。';
@@ -76,21 +81,24 @@ const readRecent = page => page.evaluate(() => JSON.parse(localStorage.getItem('
       continueTitle: document.querySelector('.home-continue-title')?.textContent,
       continueMeta: document.querySelector('.home-continue-meta')?.innerText,
       continueHref: document.querySelector('.home-continue-foot .home-open-button')?.getAttribute('href'),
-      continueState: document.querySelector('.home-continue-state')?.textContent,
+      continueBadge: document.querySelector('.home-state-badge')?.textContent,
+      continueNote: document.querySelector('.home-continue-state')?.textContent || '',
       count: document.querySelector('#home-count')?.textContent,
       cards: [...document.querySelectorAll('.home-card')].map(c => ({ id: c.dataset.projectId, state: c.dataset.state, href: c.querySelector('.home-open-button')?.getAttribute('href'), title: c.querySelector('.home-card-title')?.textContent })),
       ids: [...document.querySelectorAll('.home-card')].map(c => c.dataset.projectId)
     }));
     assert.match(home.continueTitle || '', /钥匙|小禾|阿林/);
     assert.match(home.continueMeta || '', /剪辑/);
+    assert.match(home.continueMeta || '', /方案 钥匙 · V1/, 'verified board title is shown');
     assert.equal(home.continueHref, `/editing?project=${A.id}&board=${boardA.id}`);
     assert.ok(!home.continueHref.includes('thread='));
-    assert.match(home.continueState || '', /已确认/);
+    assert.equal(home.continueBadge, '已确认');
+    assert.equal(home.continueNote, '', 'normal valid state is not repeated as a long confirmation line');
     assert.equal(home.cards.length, 1);
     assert.equal(home.cards[0].id, B.id);
     assert.equal(home.cards[0].href, `/?project=${B.id}`);
     assert.equal(home.count, '本机记录 2 / 8 条');
-    await page.screenshot({ path: 'docs/qa/frameow-ui-phase1/final/40-home-1440.png' });
+    await page.screenshot({ path: shot('40-home-1440.png') });
 
     // 4. 刷新后 A 仍在首位且只出现一次。
     await page.reload({ waitUntil: 'networkidle' });
@@ -174,12 +182,14 @@ const readRecent = page => page.evaluate(() => JSON.parse(localStorage.getItem('
       continueTitle: document.querySelector('.home-continue-title')?.textContent,
       continueHref: document.querySelector('.home-continue-foot .home-open-button')?.getAttribute('href'),
       continueNote: document.querySelector('.home-continue-state')?.textContent,
+      continueRetry: !!document.querySelector('.home-continue-card [data-retry]'),
       cards: Object.fromEntries([...document.querySelectorAll('.home-card')].map(c => [c.dataset.projectId, { state: c.dataset.state, href: c.querySelector('.home-open-button')?.getAttribute('href') || null, text: c.querySelector('.home-state')?.textContent, retry: !!c.querySelector('[data-retry]'), remove: !!c.querySelector('[data-remove]') }])),
       bodyHasOtherIdentity: document.body.innerText.includes('另一个名字') || document.body.innerText.includes('someone-else'),
       openableIds: [...document.querySelectorAll('.home-open-button')].map(a => a.dataset.open)
     }));
     assert.equal(states.continueState, 'valid');
-    assert.match(states.continueNote, /原分镜方案不可用/);
+    assert.match(states.continueNote, /原分镜方案已失效/);
+    assert.equal(states.continueRetry, true, 'board issue can be re-checked');
     assert.equal(states.continueHref, `/storyboard?project=${B.id}`, 'stale board dropped, no old board leaked');
     assert.notEqual(states.continueTitle, '本机旧标题');
     assert.equal(states.cards['forbidden-id-0001'].state, 'forbidden');
@@ -209,8 +219,67 @@ const readRecent = page => page.evaluate(() => JSON.parse(localStorage.getItem('
     assert.equal(await p2.locator('.home-card[data-project-id="missing-id-0001"]').count(), 0);
     assert.equal((await p2.evaluate(() => JSON.parse(localStorage.getItem('framepilot:frameow:recent')))).some(row => row.id === 'missing-id-0001'), false);
     assert.deepEqual(errors2, []);
-    await p2.screenshot({ path: 'docs/qa/frameow-ui-phase1/final/42-home-states.png' });
+    await p2.screenshot({ path: shot('42-home-states.png') });
     await c2.close();
+
+    // 8b. 项目可读但方案独立失败：403 去链接并提示重选；503/超时只去掉旧方案、可重试或仅打开项目。
+    const c5 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await c5.addInitScript(rows => { try { localStorage.setItem('framepilot:frameow:seen', '1'); localStorage.setItem('framepilot:frameow:recent', JSON.stringify(rows)); } catch (e) {} }, [
+      { id: A.id, label: '', stage: 'editing', board: boardA.id, at: now - 1000 },
+      { id: B.id, label: '', stage: 'editing', board: boardB.id, at: now - 2000 }
+    ]);
+    const p5 = await c5.newPage();
+    p5.setDefaultTimeout(10000);
+    const errors5 = [];
+    p5.on('pageerror', error => errors5.push(error.message));
+    const boardsUrlA = `**/api/production/projects/${A.id}/storyboards`;
+    const boardsUrlB = `**/api/production/projects/${B.id}/storyboards`;
+    await p5.route(boardsUrlA, route => route.fulfill({ status: 403, json: { detail: '方案无权读取' } }));
+    await p5.route(boardsUrlB, route => route.fulfill({ status: 503, json: { detail: '方案服务暂不可用' } }));
+    await p5.goto(base + '/home', { waitUntil: 'domcontentloaded' });
+    await p5.waitForFunction(() => document.querySelector('.home-continue-card')?.dataset.state === 'valid');
+    await p5.waitForFunction(() => [...document.querySelectorAll('.home-card')].every(c => c.dataset.state !== 'checking'));
+    const boardFail = await p5.evaluate(() => ({
+      continueHref: document.querySelector('.home-continue-foot .home-open-button')?.getAttribute('href'),
+      continueText: document.querySelector('.home-continue-state')?.textContent,
+      continueBadge: document.querySelector('.home-state-badge')?.textContent,
+      continueRetry: !!document.querySelector('.home-continue-card [data-retry]'),
+      card: (() => { const c = document.querySelector('.home-card'); return c ? { href: c.querySelector('.home-open-button')?.getAttribute('href'), text: c.querySelector('.home-state')?.textContent, retry: !!c.querySelector('[data-retry]'), state: c.dataset.state } : null; })(),
+      stored: JSON.parse(localStorage.getItem('framepilot:frameow:recent'))
+    }));
+    assert.equal(boardFail.continueBadge, '已确认');
+    assert.equal(boardFail.continueHref, `/editing?project=${A.id}`, 'forbidden board dropped from link');
+    assert.match(boardFail.continueText, /无权读取/);
+    assert.match(boardFail.continueText, /重新选择方案/);
+    assert.equal(boardFail.continueRetry, true);
+    assert.equal(boardFail.card.state, 'valid');
+    assert.equal(boardFail.card.href, `/editing?project=${B.id}`, 'unverified board dropped from link');
+    assert.match(boardFail.card.text, /暂时无法确认上次方案/);
+    assert.equal(boardFail.card.retry, true);
+    assert.equal(boardFail.stored.find(row => row.id === B.id).board, boardB.id, 'local history keeps its last board');
+    // 方案服务恢复后，只读重试可恢复已校验的方案名与链接；不写历史。
+    await p5.unroute(boardsUrlB);
+    await p5.unroute(boardsUrlA);
+    await p5.locator('.home-card [data-retry]').click();
+    await p5.waitForFunction(({ id, boardId }) => {
+      const card = document.querySelector(`.home-card[data-project-id="${id}"]`);
+      return card && card.dataset.state === 'valid' && card.querySelector('.home-open-button')?.getAttribute('href') === `/editing?project=${id}&board=${boardId}`;
+    }, { id: B.id, boardId: boardB.id });
+    const retried = await p5.evaluate(() => ({
+      cardHref: document.querySelector('.home-card .home-open-button')?.getAttribute('href'),
+      cardMeta: document.querySelector('.home-card .home-card-meta')?.innerText,
+      cardStateText: document.querySelector('.home-card .home-state')?.textContent || '',
+      cardRetry: !!document.querySelector('.home-card [data-retry]'),
+      continueRetry: !!document.querySelector('.home-continue-card [data-retry]')
+    }));
+    assert.equal(retried.cardHref, `/editing?project=${B.id}&board=${boardB.id}`);
+    assert.match(retried.cardMeta, /方案 钥匙 · V1/);
+    assert.equal(retried.cardStateText, '', 'normal state line removed after verified board');
+    assert.equal(retried.cardRetry, false);
+    assert.equal(retried.continueRetry, true, 'the other row still requires re-checking');
+    assert.deepEqual(errors5, []);
+    await p5.screenshot({ path: shot('43-home-board-errors.png') });
+    await c5.close();
 
     // 9. 本机存储不可用：提示明确，仍可按编号打开。
     const c3 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -249,7 +318,7 @@ const readRecent = page => page.evaluate(() => JSON.parse(localStorage.getItem('
     await p4.waitForTimeout(300);
     assert.equal(await p4.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.equal(await p4.locator('.home-card').count(), 1);
-    await p4.screenshot({ path: 'docs/qa/frameow-ui-phase1/final/41-home-390.png' });
+    await p4.screenshot({ path: shot('41-home-390.png') });
     await c4.close();
 
     console.log('home browser checks passed');

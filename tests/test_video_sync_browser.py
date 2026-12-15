@@ -82,7 +82,8 @@ def test_video_sync_review_browser(media, tmp_path, monkeypatch):  # noqa: F811
             time.sleep(.05)
         result = subprocess.run([node, 'tests/video-sync-playback.cjs', f'http://127.0.0.1:{port}', project, board_id],
             cwd=Path(__file__).resolve().parents[1],
-            env=dict(os.environ, FRAMEPILOT_CHROME=os.environ.get('FRAMEPILOT_CHROME', '')),
+            env=dict(os.environ, FRAMEPILOT_CHROME=os.environ.get('FRAMEPILOT_CHROME', ''),
+                     FRAMEPILOT_EVIDENCE_DIR=os.environ.get('FRAMEPILOT_EVIDENCE_DIR') or str(tmp_path / 'evidence')),
             capture_output=True, encoding='utf-8', errors='replace', timeout=120)
         assert result.returncode == 0, result.stdout + result.stderr
         final = runtime.list(project, board_id)

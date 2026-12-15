@@ -21,6 +21,10 @@
 .storyboard-page #board[data-board-view="relations"] .fw-peek{display:none!important}
 .storyboard-page #board[data-board-view="relations"] > .board-top{display:none!important}
 .storyboard-page #board[data-board-view="relations"] .relation-switch{margin-bottom:14px}
+/* 关系模式隐藏与关系视图重复的项目工具、标题与提示，让当前镜头更早进入首屏。 */
+.fw-relations-mode .studio-tools,
+.fw-relations-mode .studio-workspace-heading,
+.fw-relations-mode #message{display:none!important}
 
 .relation-view{min-width:0;display:flex;flex-direction:column;gap:14px}
 .relation-view [hidden]{display:none!important}
@@ -140,12 +144,29 @@
   .relation-drawer{display:none}
   .relation-heading h2{font-size:21px}
 }
+@container studio-workspace (max-width:819px){
+  .fw-relations-mode .studio-stage-tabs{display:none!important}
+  .fw-relations-mode .relation-view{scroll-margin-top:6px}
+  .fw-relations-mode .relation-layout{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+  .fw-relations-mode .relation-head{gap:8px}
+  .fw-relations-mode .relation-heading .eyebrow{display:none}
+  .fw-relations-mode .relation-heading h2{font-size:18px}
+  .fw-relations-mode .relation-state{font-size:11.5px}
+  .fw-relations-mode .relation-actions button{min-height:40px;padding:6px 11px}
+  .fw-relations-mode .relation-stage{padding:11px;gap:10px}
+  .fw-relations-mode .relation-stage-body{gap:10px}
+  .fw-relations-mode .relation-drawer-panel{max-height:min(42dvh,390px)}
+}
 @media(max-width:767px){
   .relation-head{align-items:stretch}
   .relation-actions{width:100%}
   .relation-actions button{flex:1 1 auto}
   .relation-stage{padding:12px}
   .relation-facts{grid-template-columns:minmax(0,1fr)}
+}
+/* 移动端工作区有 64px 底部留白（固定页签上方）；关系抽屉贴到工作区可视底边，避免浮在内容上方。 */
+@media(max-width:1023px){
+  .fw-relations-mode .relation-drawer{bottom:calc(-64px - env(safe-area-inset-bottom))}
 }
 @media(max-width:400px){
   .relation-heading h2{font-size:18px}
