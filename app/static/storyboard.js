@@ -127,9 +127,15 @@ function renderShots() {
     const button=node('button',undefined,'shot-card'); button.type='button'; button.setAttribute('aria-pressed',String(selected===index));
     button.append(node('strong',`${String(index+1).padStart(2,'0')} / ${shot.shot_size||'景别待定'} · ${shot.duration_ms/1000}s`),node('span',shot.purpose),node('span',shot.action));
     const thumb=window.StoryboardMedia?.thumbnail(shot.key);if(thumb)button.append(thumb);
-    button.onclick=()=>{if(!$('shot-form').reportValidity())return;selected=index;renderShots();renderEditor();availability();}; strip.append(button);
+    button.onclick=()=>selectShot(index); strip.append(button);
   });
   if(focused)strip.children[selected]?.focus({preventScroll:true});
+}
+function selectShot(index){
+  if(!draft||index<0||index>=draft.shots.length)return false;
+  if(!$('shot-form').reportValidity())return false;
+  selected=index;renderShots();renderEditor();availability();
+  return true;
 }
 const sections=[
   ['叙事与表演', [['scene_key','所属场次','scene'],['duration_ms','规划时长（秒）','seconds'],['source_quote','剧本原文依据','text'],['purpose','本镜叙事任务','text'],['action','可见动作与表演','text'],['characters','画面人物（顿号分隔）','names'],['creative_notes','表达细化与待确认项','text']]],
@@ -285,7 +291,8 @@ if(initial){$('project-id').value=initial;busy(()=>loadProject(initial));}else b
 window.FramePilotWorkspace = {
  getContext(){return {stage:'storyboard',project_id:project?.id||new URL(location.href).searchParams.get('project')||null,storyboard_id:current?.id||null,shot_key:draft?.shots?.[selected]?.key||null,workspace_dirty:dirty,project_label:current?.content?.title||'分镜项目',version_label:current?'分镜 V'+current.version:'尚无分镜',save_label:dirty?'有未保存修改':'已保存',context_label:current?'分镜 V'+current.version+' · 第 '+(selected+1)+' 镜':'分镜规划'};},
  async refresh(result){if(dirty)throw Error('分镜有未保存修改，请先处理后重新读取。');if(!project||result.project_id!==project.id){await loadProject(result.project_id);return;}await refreshBoards();await refreshRuns();const id=result.storyboard_id||current?.id||boards.at(-1)?.id;if(id)await openBoard(id);},
- async selectReference(ref){if(ref.storyboard_id&&ref.storyboard_id!==current?.id){if(!allowDiscard())return;await openBoard(ref.storyboard_id);}const index=draft?.shots.findIndex(x=>x.key===ref.shot_key)??-1;if(index<0)return;selected=index;renderShots();renderEditor();availability();document.querySelector('.shot-editor').scrollIntoView({block:'start'});}
+ async selectReference(ref){if(ref.storyboard_id&&ref.storyboard_id!==current?.id){if(!allowDiscard())return;await openBoard(ref.storyboard_id);}const index=draft?.shots.findIndex(x=>x.key===ref.shot_key)??-1;if(index<0)return;selected=index;renderShots();renderEditor();availability();const target=$('board')?.dataset.boardView==='relations'?document.getElementById('relation-stage'):document.querySelector('.shot-editor');target?.scrollIntoView({block:'start'});},
+ selectShot
 };
 function emitStudioContext(){const detail=window.FramePilotWorkspace?.getContext?.();window.dispatchEvent(detail?new CustomEvent('framepilot:studio-context',{detail}):new Event('framepilot:studio-context'));}
 function projectTitleText(value){const raw=String(value?.state?.card?.plot?.text||'').replace(/\s+/g,' ').trim();const fallback=String(value?.state?.draft||value?.state?.original_story||'').replace(/\s+/g,' ').trim();return (/^(未说明|尚未确定|未知|暂无)?$/.test(raw)?fallback:raw).slice(0,26);}
