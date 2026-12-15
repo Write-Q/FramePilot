@@ -245,13 +245,26 @@ window.Frameow = (function () {
     var list = readJSON(RECENT_KEY, []);
     return Array.isArray(list) ? list.filter(function (row) { return row && typeof row.id === 'string'; }) : [];
   }
+  var PROJECT_STAGES = ['writer', 'board', 'data', 'editing'];
+  function normalizeStage(stage) {
+    stage = String(stage || '');
+    if (stage === 'storyboard') return 'board';
+    return PROJECT_STAGES.indexOf(stage) >= 0 ? stage : '';
+  }
   function rememberProject(info) {
     if (!info || !info.id) return;
     var id = String(info.id);
-    var label = String(info.label || info.project_label || '').trim().slice(0, 60);
-    var stage = info.stage || '';
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) return;
+    var existing = recentProjects().filter(function (row) { return row.id === id; })[0] || null;
+    var label = String(info.label || info.project_label || '').trim().slice(0, 60) || (existing && existing.label) || '';
+    var stage = normalizeStage(info.stage) || (existing && normalizeStage(existing.stage)) || 'writer';
+    var board = '';
+    if (stage !== 'writer') {
+      board = String(info.board || info.storyboard_id || '').trim();
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(board)) board = '';
+    }
     var list = recentProjects().filter(function (row) { return row.id !== id; });
-    list.unshift({ id: id, label: label, stage: stage, at: Date.now() });
+    list.unshift({ id: id, label: label, stage: stage, board: board, at: Date.now() });
     writeJSON(RECENT_KEY, list.slice(0, 8));
   }
   function projectLabel(projectId, fallback) {
@@ -259,10 +272,13 @@ window.Frameow = (function () {
     var found = recentProjects().filter(function (row) { return row.id === projectId; })[0];
     return (found && found.label) || fallback || '项目 ' + String(projectId).slice(0, 8);
   }
-  window.addEventListener('framepilot:studio-context', function () {
+  // 只记录真实加载成功的项目状态：由各工作区在成功读取后派发 project-loaded，
+  // 不使用 URL、表单输入或每次重绘来推进最近记录。
+  window.addEventListener('framepilot:project-loaded', function (event) {
     try {
-      var detail = arguments[0] && arguments[0].detail;
-      if (detail && detail.project_id) rememberProject({ id: detail.project_id, label: detail.project_label, stage: detail.stage });
+      var detail = event && event.detail;
+      if (!detail || !detail.project_id || detail.failed || detail.forbidden) return;
+      rememberProject({ id: detail.project_id, label: detail.project_label, stage: detail.stage, board: detail.storyboard_id });
     } catch (e) {}
   });
 
@@ -302,7 +318,7 @@ window.Frameow = (function () {
     popover.setAttribute('aria-label', '项目切换');
     document.body.append(popover);
     var controller = attachPopover(chip, popover, { onOpen: render, onClose: function () { chip.focus(); } });
-    var context = { project_id: null, label: '' };
+    var context = { project_id: null, label: '', board: '' };
 
     function render() {
       popover.replaceChildren();
@@ -321,9 +337,8 @@ window.Frameow = (function () {
         });
         popover.append(copy);
         var dataLink = node('a', 'fw-menu-item');
-        dataLink.href = stageHref('data', context.project_id);
+        dataLink.href = stageHref('data', context.project_id, context.board);
         dataLink.append(icon('library'), node('span', '', '打开项目资料库'));
-        dataLink.addEventListener('click', function () { rememberProject({ id: context.project_id, label: context.label }); });
         popover.append(dataLink);
         popover.append(node('div', 'fw-menu-sep'));
       }
@@ -333,7 +348,7 @@ window.Frameow = (function () {
         var list = node('div', 'fw-recent');
         recent.slice(0, 6).forEach(function (row) {
           var link = node('a', 'fw-menu-item');
-          link.href = stageHref(options.stage || 'writer', row.id);
+          link.href = stageHref(normalizeStage(row.stage) || options.stage || 'writer', row.id, row.board);
           link.append(icon('script'), node('span', '', row.label || '项目 ' + row.id.slice(0, 8)));
           var when = '';
           try { when = new Date(row.at).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }); } catch (e) {}
@@ -357,7 +372,6 @@ window.Frameow = (function () {
         if (!id) { input.value = ''; input.placeholder = '项目编号格式不正确'; input.focus(); return; }
         var target = stageHref(options.stage || 'writer', id);
         if (options.onLoadProject) { controller.close(); options.onLoadProject(id); return; }
-        rememberProject({ id: id, label: '', stage: options.stage });
         location.assign(target);
       });
       popover.append(form);
@@ -373,12 +387,12 @@ window.Frameow = (function () {
       setTimeout(function () { try { input.focus({ preventScroll: true }); } catch (e) {} }, 40);
     }
     function update(info) {
-      context = { project_id: info && info.id ? String(info.id) : null, label: (info && info.label) || '' };
+      context = { project_id: info && info.id ? String(info.id) : null, label: (info && info.label) || '', board: (info && info.board) || '' };
       chip.dataset.empty = String(!context.project_id);
       label.textContent = context.project_id ? (context.label || '项目 ' + context.project_id.slice(0, 8)) : '选择项目';
       chip.title = context.project_id ? context.project_id : '按编号打开项目';
     }
-    update({ id: currentProjectId(), label: projectLabel(currentProjectId()) });
+    update({ id: currentProjectId(), label: projectLabel(currentProjectId()), board: currentBoardId() });
     return { el: chip, update: update, controller: controller };
   }
 

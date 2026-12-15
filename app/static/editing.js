@@ -37,7 +37,7 @@
     finally { busy = false; availability(); }
   }
   function availability() {
-    window.dispatchEvent(new Event('framepilot:studio-context'));
+    emitStudioContext();
     const editable = writable() && !busy;
     document.querySelectorAll('#clips input,#clips button,#subtitles input,#subtitles textarea,#subtitles button,#audio-tracks input,#audio-tracks select,#audio-tracks button').forEach(n => n.disabled = !editable);
     $('preset').disabled = !editable;
@@ -404,6 +404,12 @@
     getContext(){return {stage:'editing',project_id:project,storyboard_id:board,workspace_dirty:dirty(),project_label:'后期项目',version_label:data?.timeline?'时间线 V'+data.timeline.version:'尚无时间线',save_label:dirty()?'有未保存修改':'已保存',context_label:data?.timeline?'时间线 V'+data.timeline.version:'后期制作'};},
     async refresh(){if(dirty())throw Error('时间线有未保存修改，请先处理后重新读取。');await load();}
   };
+  function emitStudioContext(){const detail=window.FramePilotWorkspace?.getContext?.();window.dispatchEvent(detail?new CustomEvent('framepilot:studio-context',{detail}):new Event('framepilot:studio-context'));}
+  async function recordProjectVisit(){
+    let label='';
+    try{const response=await fetch('/api/projects/'+encodeURIComponent(project),{headers:{Accept:'application/json'}});if(response.ok){const value=await response.json();const raw=String(value?.state?.card?.plot?.text||'').replace(/\s+/g,' ').trim();const fallback=String(value?.state?.draft||value?.state?.original_story||'').replace(/\s+/g,' ').trim();label=(/^(未说明|尚未确定|未知|暂无)?$/.test(raw)?fallback:raw).slice(0,26);}}catch{}
+    window.dispatchEvent(new CustomEvent('framepilot:project-loaded',{detail:{stage:'editing',project_id:project,storyboard_id:board,project_label:label}}));
+  }
   // 只有项目、没有分镜时：读取该项目已有的分镜方案，让用户选择或回到创作板；不再停在“准备中”。
   async function offerBoardChoice(note){
     document.getElementById('board-picker')?.remove();
@@ -456,7 +462,7 @@
   }
   availability();renderTimeline();
   $('identity').textContent=project&&board?`项目 ${project} / 分镜 ${board}`:'缺少项目或分镜编号';
-  if(project&&board){$('back').href=`/storyboard?project=${encodeURIComponent(project)}&board=${encodeURIComponent(board)}`;try{const stored=JSON.parse(localStorage.getItem(pendingKey)||'null');if(stored&&Number.isInteger(stored.expected_version)&&typeof stored.idempotency_key==='string')pending=stored;}catch{showError(Error('无法读取上一次导出请求；请检查浏览器本地存储。'));}$('message').textContent='正在读取剪辑数据…';work(async()=>{try{await load();}catch(error){initialLoadFailure(error);throw error;}});}
+  if(project&&board){$('back').href=`/storyboard?project=${encodeURIComponent(project)}&board=${encodeURIComponent(board)}`;try{const stored=JSON.parse(localStorage.getItem(pendingKey)||'null');if(stored&&Number.isInteger(stored.expected_version)&&typeof stored.idempotency_key==='string')pending=stored;}catch{showError(Error('无法读取上一次导出请求；请检查浏览器本地存储。'));}$('message').textContent='正在读取剪辑数据…';work(async()=>{try{await load();await recordProjectVisit();}catch(error){initialLoadFailure(error);throw error;}});}
   else if(project){$('refresh').disabled=true;$('back').href='/storyboard?project='+encodeURIComponent(project);offerBoardChoice();}
   else{showError(Error('请从分镜工作台进入后期，或在地址中提供 project 和 board。'));$('refresh').disabled=true;}
 })();

@@ -54,7 +54,7 @@ function availability() {
   window.StoryboardReview?.availability();
   window.StoryboardMedia?.availability();
   window.StoryboardVideo?.availability();
-  window.dispatchEvent(new Event('framepilot:studio-context'));
+  emitStudioContext();
 }
 async function busy(operation) {
   if(working)return;
@@ -92,6 +92,7 @@ async function loadProject(id) {
   const identity=requestedBoard||last('framepilot:last-board:'+id);
   if(boards.length)await openBoard(boards.find(x=>x.id===identity)?.id||boards[boards.length-1].id);
   else if(requestedBoard){const clean=new URL(location.href);clean.searchParams.delete('board');history.replaceState(null,'',clean);}
+  if(!boards.length)reportProjectLoaded(null);
   notice('剧本已载入。可生成新分镜，或继续编辑已有方案。');
 }
 async function refreshBoards() {
@@ -115,6 +116,7 @@ async function openBoard(identity, version) {
   for(let i=current.current_version;i>=1;i--) { const option=node('option',`V${i}${i===current.current_version?' · 当前版':' · 历史'}`); option.value=String(i); $('history-version').append(option); }
   $('history-version').value=String(current.version); $('review-read').checked=false;
   renderShots(); renderEditor(); await showReview(); await window.StoryboardReview?.refresh(); await window.StoryboardMedia?.refresh(); await window.StoryboardVideo?.refresh(); availability();
+  reportProjectLoaded(current.id);
 }
 function renderShots() {
   const strip=$('shots');
@@ -285,3 +287,9 @@ window.FramePilotWorkspace = {
  async refresh(result){if(dirty)throw Error('分镜有未保存修改，请先处理后重新读取。');if(!project||result.project_id!==project.id){await loadProject(result.project_id);return;}await refreshBoards();await refreshRuns();const id=result.storyboard_id||current?.id||boards.at(-1)?.id;if(id)await openBoard(id);},
  async selectReference(ref){if(ref.storyboard_id&&ref.storyboard_id!==current?.id){if(!allowDiscard())return;await openBoard(ref.storyboard_id);}const index=draft?.shots.findIndex(x=>x.key===ref.shot_key)??-1;if(index<0)return;selected=index;renderShots();renderEditor();availability();document.querySelector('.shot-editor').scrollIntoView({block:'start'});}
 };
+function emitStudioContext(){const detail=window.FramePilotWorkspace?.getContext?.();window.dispatchEvent(detail?new CustomEvent('framepilot:studio-context',{detail}):new Event('framepilot:studio-context'));}
+function projectTitleText(value){const raw=String(value?.state?.card?.plot?.text||'').replace(/\s+/g,' ').trim();const fallback=String(value?.state?.draft||value?.state?.original_story||'').replace(/\s+/g,' ').trim();return (/^(未说明|尚未确定|未知|暂无)?$/.test(raw)?fallback:raw).slice(0,26);}
+function reportProjectLoaded(boardId){
+  if(!project?.id)return;
+  window.dispatchEvent(new CustomEvent('framepilot:project-loaded',{detail:{stage:'board',project_id:project.id,storyboard_id:boardId||null,project_label:projectTitleText(project)}}));
+}

@@ -371,7 +371,13 @@ get('ask').onclick=()=>{
     return data.retrieved?'已检索 · 引用 '+data.citations.length+' 个片段':'模型选择了自由创作';
   });
 };
-run(async()=>{await list();await loadRoles();});
+async function recordVisit(){
+  if(!project)return;
+  let label='';
+  try{const response=await fetch('/api/projects/'+encodeURIComponent(project),{headers:{Accept:'application/json'}});if(response.ok){const value=await response.json();const raw=String(value?.state?.card?.plot?.text||'').replace(/\s+/g,' ').trim();const fallback=String(value?.state?.draft||value?.state?.original_story||'').replace(/\s+/g,' ').trim();label=(/^(未说明|尚未确定|未知|暂无)?$/.test(raw)?fallback:raw).slice(0,26);}}catch{}
+  window.dispatchEvent(new CustomEvent('framepilot:project-loaded',{detail:{stage:'data',project_id:project,storyboard_id:boardParam,project_label:label}}));
+}
+run(async()=>{await list();await loadRoles();await recordVisit();});
 </script>
 <script defer src="/static/frameow-data.js?v=20261213b"></script>
 </body>

@@ -103,7 +103,9 @@ async function render(value,{discardDraft=false}={}){
  for(const v of versions){const d=el('details');d.append(el('summary',`版本 ${v.version}`),el('pre',v.draft));if(v.version>1){const button=el('button','与上一版对比','secondary');button.type='button';const diff=el('pre');diff.hidden=true;button.onclick=()=>busy(async()=>{const result=await api(`/api/projects/${value.id}/diff?from_version=${v.version-1}&to_version=${v.version}`);diff.textContent=result.diff||'正文没有变化。';diff.hidden=false;});d.append(button,diff);}$('versions').append(d);}
  $('export').href=`/api/projects/${value.id}/export`;
  const studioUrl=new URL(location.href);studioUrl.searchParams.set('project',value.id);history.replaceState(null,'',studioUrl);
- window.dispatchEvent(new Event('framepilot:studio-context'));
+ emitStudioContext();
+ const loaded=window.FramePilotWorkspace?.getContext?.();
+ if(loaded)window.dispatchEvent(new CustomEvent('framepilot:project-loaded',{detail:{...loaded,stage:'writer'}}));
 }
 function renderDirections(state){
  $('directions').replaceChildren();$('directions-panel').hidden=state.status!=='awaiting_direction';
@@ -255,11 +257,13 @@ function showError(message){
 window.FramePilotWorkspace = {
  getContext(){const unsaved=!!project&&!!($('feedback').value.trim()||$('direction-feedback').value.trim()||document.querySelector('[name="direction"]:checked')||selectedDecisions().length);
   const mode={collaborative:'协作创作',free:'自由编剧',direct:'原稿直接制作',faithful:'旧版模式'}[project?.state?.mode]||'创作讨论';
-  const title=String(project?.state?.card?.plot?.text||'').replace(/\s+/g,' ').trim().slice(0,26)||'故事项目';
+  const rawTitle=String(project?.state?.card?.plot?.text||'').replace(/\s+/g,' ').trim();
+  const title=(/^(未说明|尚未确定|未知|暂无)?$/.test(rawTitle)?String(project?.state?.draft||project?.state?.original_story||'').replace(/\s+/g,' ').trim():rawTitle).slice(0,26)||'故事项目';
   return {stage:'writer',project_id:project?.id||new URL(location.href).searchParams.get('project')||null,workspace_dirty:unsaved,project_label:title,version_label:project?'剧本 V'+project.state.version:'新项目',save_label:unsaved?'有未提交意见':'已保存',context_label:mode};},
  async refresh(result){if(this.getContext().workspace_dirty)throw Error('工作区有未提交意见，请先处理后重新读取。');const id=result.project_id||project?.id;if(id)await render(await api('/api/projects/'+encodeURIComponent(id)),{discardDraft:true});}
 };
-document.querySelector('main').addEventListener('input',()=>window.dispatchEvent(new Event('framepilot:studio-context')));
-document.querySelector('main').addEventListener('change',()=>window.dispatchEvent(new Event('framepilot:studio-context')));
+function emitStudioContext(){const detail=window.FramePilotWorkspace?.getContext?.();window.dispatchEvent(detail?new CustomEvent('framepilot:studio-context',{detail}):new Event('framepilot:studio-context'));}
+document.querySelector('main').addEventListener('input',emitStudioContext);
+document.querySelector('main').addEventListener('change',emitStudioContext);
 const requestedProject=new URL(location.href).searchParams.get('project');
 if(requestedProject)busy(async()=>render(await api('/api/projects/'+encodeURIComponent(requestedProject))));
