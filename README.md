@@ -3,7 +3,7 @@
 <h1 align="center">帧知喵见 · Frameow</h1>
 <p align="center"><strong>让每一帧创作，都有据可循。</strong></p>
 <p align="center">查回一句原文，把它带进分镜，再并排挑出最合适的镜头。</p>
-<p align="center"><a href="#快速上手">快速上手</a>　·　<a href="docs/data-video-v1.md">创作指南</a>　·　<a href="docs/architecture.md">架构</a>　·　<a href="README_EN.md">English</a>　·　<a href="LICENSE">AGPL-3.0-only</a></p>
+<p align="center"><a href="#快速上手">快速上手</a>　·　<a href="docs/data-video-v1.md">创作指南</a>　·　<a href="docs/architecture.md">架构</a>　·　<a href="CHANGELOG.md">更新日志</a>　·　<a href="README_EN.md">English</a>　·　<a href="LICENSE">AGPL-3.0-only</a></p>
 
 ---
 
@@ -15,7 +15,9 @@
 
 **02　排好分镜**　在关系视图中对照剧本原句、生成时的资料快照和前后镜头。资料快照记录本次生成的输入，具体镜头仍需人工核对。
 
-[![创作板关系视图，点击查看原图](docs/qa/frameow-ui-phase1/final/31-relations-1440.png)](docs/storyboard-workbench.md)
+![创作板关系视图](docs/qa/frameow-ui-phase1/final/31-relations-1440.png)
+
+<p align="center"><a href="docs/storyboard-workbench.md">分镜工作台</a>　·　<a href="docs/qa/frameow-ui-phase1/final/33-relations-390-first.png">手机端预览</a>　·　<a href="docs/postproduction.md">剪辑与导出</a></p>
 
 **03　选定画面**　同时播放两条候选，短片停在末帧，声音只听一路。点选后重新核对服务端记录，进入剪辑继续调整节奏。
 
@@ -25,11 +27,15 @@
 
 <sub>截图来自工作台验收。审片画面使用测试片，展示的是播放与选用流程。外部模型的生成质量需另行验证。</sub>
 
+图片加载困难时，可查看[带操作说明的验收记录](docs/qa/frameow-ui-phase1/report.md)，或下载仓库后在 [final 目录](docs/qa/frameow-ui-phase1/final/) 打开原图。
+
 ## 快速上手
 
-准备 Python 3.12 和 Docker Desktop。以下命令在仓库根目录的 PowerShell 中执行，启动独立的 PostgreSQL + pgvector 环境。
+当前提供源码。准备 Git、Python 3.12 和已启动的 Docker Desktop。在 PowerShell 中获取项目并启动独立的 PostgreSQL + pgvector 环境。已有仓库可从第三行开始。
 
 ```powershell
+git clone https://github.com/Write-Q/FramePilot.git
+cd FramePilot
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
 .\.venv\Scripts\python.exe -m scripts.start_data
@@ -41,7 +47,7 @@ python -m venv .venv
 
 ## 开发与授权
 
-[贡献指南](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [引用项目](CITATION.cff) · [测试记录](docs/qa/frameow-ui-phase1/report.md)
+[贡献指南](CONTRIBUTING.md) · [安全反馈](SECURITY.md) · [引用项目](CITATION.cff) · [依赖清单](docs/dependency-licenses.md) · [测试记录](docs/qa/frameow-ui-phase1/report.md)
 
 项目原创软件代码采用 [GNU AGPL 第 3 版](LICENSE)（仅此版本）。[授权范围和第三方声明](NOTICE)与[品牌使用说明](TRADEMARK.md)分别列出。发布修改版或通过网络提供修改版服务时，请核对许可证中的对应源码提供义务。
 
