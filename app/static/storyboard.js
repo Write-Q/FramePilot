@@ -83,7 +83,7 @@ async function loadProject(id) {
   project=value; current=null; draft=null; dirty=false;
   window.FramePilotEvidence?.mount($('instructions'),value.id,'board');
   $('project-id').value=id; remember('framepilot:last-project',id);
-  const url=new URL(location.href); url.searchParams.set('project',id); if(switching)url.searchParams.delete('board'); history.replaceState(null,'',url);
+  const url=new URL(location.href); url.searchParams.set('project',id); if(switching){url.searchParams.delete('board');url.searchParams.delete('thread');} history.replaceState(null,'',url);
   $('source-state').textContent=`剧本 V${value.state.version} · ${value.state.status==='confirmed'?'已确认':'尚未确认，需先返回编剧工作台'}${value.state.mode==='direct'?' · 原稿直送尚未审核':''}`;
   $('source-body').textContent=value.state.draft;
   $('board').hidden=true; $('empty').hidden=false;

@@ -52,6 +52,7 @@ async function busy(fn){clearActionMessage();$('error-panel').hidden=true;docume
 async function render(value,{discardDraft=false}={}){
  if(discardDraft)forgetEditorDraft(project);else saveEditorDraft();
  clearActionMessage();
+ const previousProject=project?.id;
  if(project?.id!==value.id)activeFacet='theme';project=value;const s=value.state;
  $('output').hidden=false;$('project-id').value=value.id;localStorage.setItem('framepilot:last-project',value.id);
  let dataLink=$('data-link');
@@ -102,7 +103,7 @@ async function render(value,{discardDraft=false}={}){
  $('versions').replaceChildren();const versions=await api(`/api/projects/${value.id}/versions`);
  for(const v of versions){const d=el('details');d.append(el('summary',`版本 ${v.version}`),el('pre',v.draft));if(v.version>1){const button=el('button','与上一版对比','secondary');button.type='button';const diff=el('pre');diff.hidden=true;button.onclick=()=>busy(async()=>{const result=await api(`/api/projects/${value.id}/diff?from_version=${v.version-1}&to_version=${v.version}`);diff.textContent=result.diff||'正文没有变化。';diff.hidden=false;});d.append(button,diff);}$('versions').append(d);}
  $('export').href=`/api/projects/${value.id}/export`;
- const studioUrl=new URL(location.href);studioUrl.searchParams.set('project',value.id);history.replaceState(null,'',studioUrl);
+ const studioUrl=new URL(location.href);studioUrl.searchParams.set('project',value.id);studioUrl.searchParams.delete('board');if(previousProject&&previousProject!==value.id)studioUrl.searchParams.delete('thread');history.replaceState(null,'',studioUrl);
  emitStudioContext();
  const loaded=window.FramePilotWorkspace?.getContext?.();
  if(loaded)window.dispatchEvent(new CustomEvent('framepilot:project-loaded',{detail:{...loaded,stage:'writer'}}));

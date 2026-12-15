@@ -293,7 +293,8 @@ window.Frameow = (function () {
     return /^[A-Za-z0-9_-]{1,80}$/.test(id) ? id : '';
   }
   function stageHref(stage, projectId, boardId) {
-    var path = { writer: '/', board: '/storyboard', data: '/static/data.html', editing: '/editing' }[stage] || location.pathname;
+    stage = normalizeStage(stage) || 'writer';
+    var path = { writer: '/', board: '/storyboard', data: '/static/data.html', editing: '/editing' }[stage] || '/';
     var url = new URL(path, location.origin);
     if (projectId) url.searchParams.set('project', projectId);
     // 创作板/资料库/剪辑共享同一个分镜上下文，切换阶段时不能丢 board。
@@ -655,7 +656,7 @@ window.Frameow = (function () {
     if (options.project !== false) {
       var built = projectChip({ stage: options.stage, onLoadProject: options.onLoadProject });
       chip = built;
-      if (projectId) built.update({ id: projectId, label: options.projectLabel || projectLabel(projectId) });
+      if (projectId) built.update({ id: projectId, label: options.projectLabel || projectLabel(projectId), board: boardId });
       header.append(built.el);
     }
     if (options.nav !== false) {

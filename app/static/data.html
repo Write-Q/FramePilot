@@ -373,9 +373,20 @@ get('ask').onclick=()=>{
 };
 async function recordVisit(){
   if(!project)return;
-  let label='';
-  try{const response=await fetch('/api/projects/'+encodeURIComponent(project),{headers:{Accept:'application/json'}});if(response.ok){const value=await response.json();const raw=String(value?.state?.card?.plot?.text||'').replace(/\s+/g,' ').trim();const fallback=String(value?.state?.draft||value?.state?.original_story||'').replace(/\s+/g,' ').trim();label=(/^(未说明|尚未确定|未知|暂无)?$/.test(raw)?fallback:raw).slice(0,26);}}catch{}
-  window.dispatchEvent(new CustomEvent('framepilot:project-loaded',{detail:{stage:'data',project_id:project,storyboard_id:boardParam,project_label:label}}));
+  let label='', board='';
+  try{
+    const response=await fetch('/api/projects/'+encodeURIComponent(project),{headers:{Accept:'application/json'}});
+    if(!response.ok)return;
+    const value=await response.json();
+    if(!value||value.id!==project)return;
+    const raw=String(value?.state?.card?.plot?.text||'').replace(/\s+/g,' ').trim();
+    const fallback=String(value?.state?.draft||value?.state?.original_story||'').replace(/\s+/g,' ').trim();
+    label=(/^(未说明|尚未确定|未知|暂无)?$/.test(raw)?fallback:raw).slice(0,26);
+    if(boardParam){
+      try{const listResponse=await fetch('/api/production/projects/'+encodeURIComponent(project)+'/storyboards');if(listResponse.ok){const list=await listResponse.json();if(Array.isArray(list)&&list.some(item=>item&&item.id===boardParam))board=boardParam;}}catch{}
+    }
+  }catch{return;}
+  window.dispatchEvent(new CustomEvent('framepilot:project-loaded',{detail:{stage:'data',project_id:project,storyboard_id:board,project_label:label}}));
 }
 run(async()=>{await list();await loadRoles();await recordVisit();});
 </script>

@@ -6,7 +6,7 @@
   const batch = params.get('batch');
   const base = `/api/production/projects/${encodeURIComponent(project || '')}/storyboards/${encodeURIComponent(board || '')}/editing`;
   const pendingKey = `framepilot:editing:export:${project}:${board}`;
-  let data = null, draft = null, saved = '', busy = false, historical = false, pending = null, blocked = false;
+  let data = null, draft = null, saved = '', busy = false, historical = false, pending = null, blocked = false, loadedBoard = null;
   let localPending = null, previewExport = null;
   const copy = value => JSON.parse(JSON.stringify(value));
   const el = (tag, text, cls) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (cls) node.className = cls; return node; };
@@ -323,6 +323,7 @@
       showError(Error('时间线已在其他页面更新。当前编辑内容仍保留，请点击“重新读取”核对新版本后再保存或导出。'));
     }
     data={...result,rough_cut:includeBatch?result.rough_cut:data?.rough_cut,audio:result.audio||[],selected_clips:result.selected_clips||[],local_clips:result.local_clips||[],versions:result.versions||[],exports:result.exports||[]};
+    loadedBoard=board;
     $('source-state').textContent=!data.source_current?'上游来源已变化 · 请返回分镜重新确认。':!data.confirmed?'分镜尚未确认 · 请先完成确认。':`分镜 V${data.source_version} · 已确认`;
     $('message').textContent=data.source_current&&data.confirmed?'选用分镜视频或加入本地素材。先整理节奏与声音，再保存并导出。':'当前来源不能用于新导出；已有记录仍可回看。';
     if(batchUnavailable)$('message').textContent='批次粗剪不可用，请返回分镜核对选片。这里已读取时间线和历史。';
@@ -401,7 +402,7 @@
   $('retry-local').addEventListener('click',()=>work(submitLocal));
   window.addEventListener('beforeunload',event=>{if(dirty()||localPending){event.preventDefault();event.returnValue='';}});
   window.FramePilotWorkspace = {
-    getContext(){return {stage:'editing',project_id:project,storyboard_id:board,workspace_dirty:dirty(),project_label:'后期项目',version_label:data?.timeline?'时间线 V'+data.timeline.version:'尚无时间线',save_label:dirty()?'有未保存修改':'已保存',context_label:data?.timeline?'时间线 V'+data.timeline.version:'后期制作'};},
+    getContext(){return {stage:'editing',project_id:project,storyboard_id:loadedBoard,workspace_dirty:dirty(),project_label:'后期项目',version_label:data?.timeline?'时间线 V'+data.timeline.version:'尚无时间线',save_label:dirty()?'有未保存修改':'已保存',context_label:data?.timeline?'时间线 V'+data.timeline.version:'后期制作'};},
     async refresh(){if(dirty())throw Error('时间线有未保存修改，请先处理后重新读取。');await load();}
   };
   function emitStudioContext(){const detail=window.FramePilotWorkspace?.getContext?.();window.dispatchEvent(detail?new CustomEvent('framepilot:studio-context',{detail}):new Event('framepilot:studio-context'));}
