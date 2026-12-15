@@ -47,7 +47,7 @@
       var params = new URLSearchParams(location.search);
       if (params.has('project') || params.has('board') || params.has('thread')) return true;
       if (location.hash && location.hash.length > 1) return true;
-      var allowed = ['/', '/storyboard', '/editing', '/play'];
+      var allowed = ['/', '/home', '/storyboard', '/editing', '/play'];
       return allowed.indexOf(location.pathname) === -1;
     } catch (e) { return false; }
   }

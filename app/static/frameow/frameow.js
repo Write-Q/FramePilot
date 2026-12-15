@@ -221,8 +221,8 @@ window.Frameow = (function () {
   function brandElement(options) {
     options = options || {};
     var link = node('a', 'studio-brand fw-brand');
-    link.href = options.href || '/';
-    link.setAttribute('aria-label', '帧知喵见 Frameow · 返回项目');
+    link.href = options.href || '/home';
+    link.setAttribute('aria-label', '帧知喵见 Frameow · 项目首页');
     var img = document.createElement('img');
     img.src = '/static/brand/frameow-app.svg';
     img.alt = ''; img.width = 34; img.height = 34; img.decoding = 'async';
@@ -242,8 +242,23 @@ window.Frameow = (function () {
 
   /* ---------- 最近项目（仅本机记录，不推断服务端列表） ---------- */
   function recentProjects() {
-    var list = readJSON(RECENT_KEY, []);
-    return Array.isArray(list) ? list.filter(function (row) { return row && typeof row.id === 'string'; }) : [];
+    var raw = readJSON(RECENT_KEY, []);
+    if (!Array.isArray(raw)) return [];
+    var seen = {};
+    var list = [];
+    raw.forEach(function (row) {
+      if (!row || typeof row.id !== 'string') return;
+      var id = row.id.trim();
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || seen[id]) return;
+      seen[id] = true;
+      var stage = normalizeStage(row.stage) || '';
+      var board = stage && stage !== 'writer' ? String(row.board || '').trim() : '';
+      if (!/^[A-Za-z0-9_-]{1,80}$/.test(board)) board = '';
+      var at = Number(row.at);
+      list.push({ id: id, label: String(row.label || '').trim().slice(0, 60), stage: stage, board: board, at: Number.isFinite(at) ? at : 0 });
+    });
+    list.sort(function (a, b) { return b.at - a.at; });
+    return list.slice(0, 8);
   }
   var PROJECT_STAGES = ['writer', 'board', 'data', 'editing'];
   function normalizeStage(stage) {
@@ -271,6 +286,18 @@ window.Frameow = (function () {
     if (!projectId) return fallback || '';
     var found = recentProjects().filter(function (row) { return row.id === projectId; })[0];
     return (found && found.label) || fallback || '项目 ' + String(projectId).slice(0, 8);
+  }
+  function forgetProject(id) {
+    id = String(id || '');
+    writeJSON(RECENT_KEY, recentProjects().filter(function (row) { return row.id !== id; }));
+  }
+  function storageAvailable() {
+    try {
+      var key = 'framepilot:frameow:probe';
+      localStorage.setItem(key, '1');
+      localStorage.removeItem(key);
+      return true;
+    } catch (e) { return false; }
   }
   // 只记录真实加载成功的项目状态：由各工作区在成功读取后派发 project-loaded，
   // 不使用 URL、表单输入或每次重绘来推进最近记录。
@@ -380,6 +407,10 @@ window.Frameow = (function () {
       newProject.href = '/';
       newProject.append(icon('compose'), node('span', '', '新建故事项目'), node('span', 'fw-menu-meta', '从剧本开始'));
       popover.append(newProject);
+      var homeLink = node('a', 'fw-menu-item');
+      homeLink.href = '/home';
+      homeLink.append(icon('project'), node('span', '', '项目首页'), node('span', 'fw-menu-meta', '本机最近打开'));
+      popover.append(homeLink);
       var about = node('button', 'fw-menu-item');
       about.type = 'button';
       about.append(icon('story'), node('span', '', '关于帧喵与开屏'), node('span', 'fw-menu-meta', '品牌'));
@@ -452,6 +483,7 @@ window.Frameow = (function () {
         { group: '前往', label: '资料库', meta: '检索与引用', icon: 'library', href: stageHref('data', projectId, boardId) },
         { group: '前往', label: '剪辑', meta: '时间线成片', icon: 'edit', href: stageHref('editing', projectId, boardId) },
         { group: '前往', label: '互动故事', meta: '独立沉浸模式', icon: 'story', href: '/play' },
+        { group: '前往', label: '项目首页', meta: '本机最近打开', icon: 'project', href: '/home' },
         { group: '前往', label: '模型设置', meta: '按职责配置', icon: 'settings', href: '/settings' + (projectId ? '?project=' + encodeURIComponent(projectId) : '') },
         { group: '前往', label: '项目任务', meta: '队列与状态', icon: 'tasks', href: '/tasks' + (projectId ? '?project=' + encodeURIComponent(projectId) : '') }
       ];
@@ -649,7 +681,7 @@ window.Frameow = (function () {
     if (document.querySelector('.fw-topbar') || document.querySelector('#studio-nav')) return null;
     var header = node('header', 'fw-topbar');
     header.id = 'fw-page-topbar';
-    header.append(brandElement({ href: options.homeHref || '/' }));
+    header.append(brandElement({ href: options.homeHref || '/home' }));
     var projectId = options.projectId !== undefined ? options.projectId : currentProjectId();
     var boardId = options.boardId !== undefined ? options.boardId : currentBoardId();
     var chip = null;
@@ -708,7 +740,7 @@ window.Frameow = (function () {
       grid: swatchGrid
     },
     brand: { el: brandElement, full: fullLogo, icon: icon, iconSrc: iconSrc, glyph: iconGlyph },
-    projects: { recent: recentProjects, remember: rememberProject, label: projectLabel, chip: projectChip, current: currentProjectId, safe: safeProjectId, href: stageHref },
+    projects: { recent: recentProjects, remember: rememberProject, forget: forgetProject, label: projectLabel, chip: projectChip, current: currentProjectId, safe: safeProjectId, href: stageHref, storageAvailable: storageAvailable },
     palette: { open: openPalette, commands: paletteCommands },
     peek: peek,
     clearPeek: clearPeek,

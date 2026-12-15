@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>项目首页 · 帧喵 Frameow</title>
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="/static/brand/frameow-app.svg" type="image/svg+xml">
+<script src="/static/frameow/boot.js?v=20261215a"></script>
+<link rel="stylesheet" href="/static/frameow/frameow.css?v=20261215a">
+<link rel="stylesheet" href="/static/home.css?v=20261215a">
+<script defer src="/static/frameow/frameow.js?v=20261215a"></script>
+<script defer src="/static/home.js?v=20261215a"></script>
+</head>
+<body class="home-page">
+<main id="home-main" class="home-shell" aria-labelledby="home-title">
+  <header class="home-hero">
+    <div class="home-hero-copy">
+      <span class="fw-eyebrow">LOCAL RECENT / 本机最近打开</span>
+      <h1 id="home-title">继续上一次创作</h1>
+      <p class="home-sub">这里只列出这台浏览器确认过的项目记录，以及按编号打开和新建入口；不展示全局项目目录、封面或推测数据。</p>
+    </div>
+  </header>
+
+  <p id="home-notice" class="home-notice" role="status" hidden></p>
+
+  <section id="home-empty" class="home-empty" hidden aria-labelledby="home-empty-title">
+    <div class="home-empty-mark" aria-hidden="true"><img src="/static/brand/frameow-app.svg" alt="" width="44" height="44"></div>
+    <h2 id="home-empty-title">还没有最近打开</h2>
+    <p>本机还没有项目记录。新建一个故事，或在下方输入项目编号打开已有项目。</p>
+    <div class="home-empty-actions">
+      <a class="fw-primary-action" href="/">新建故事项目</a>
+      <button type="button" class="home-secondary" id="home-empty-open">按编号打开</button>
+    </div>
+  </section>
+
+  <section id="home-continue" class="home-continue" aria-labelledby="home-continue-title" hidden></section>
+
+  <section class="home-recent" aria-labelledby="home-recent-title" id="home-recent-section">
+    <div class="home-section-head">
+      <div>
+        <h2 id="home-recent-title">最近打开</h2>
+        <p class="home-section-sub">按最近一次成功加载排序，同一项目只保留一条，最多 8 条。</p>
+      </div>
+      <span id="home-count" class="home-count" role="status"></span>
+    </div>
+    <div id="home-list" class="home-list"></div>
+    <p id="home-list-empty" class="home-list-empty" hidden>只有一条最近记录；继续打开它，或再打开其他项目后返回这里。</p>
+  </section>
+
+  <section class="home-open panel" aria-labelledby="home-open-title">
+    <div class="home-open-copy">
+      <h2 id="home-open-title">按编号打开</h2>
+      <p class="home-section-sub">保留原有深链接方式：输入项目编号即可打开。项目编号可在项目下拉菜单的「复制项目编号」里取得。</p>
+    </div>
+    <form id="home-open-form" class="home-open-form" novalidate>
+      <label class="fw-eyebrow home-open-label" for="home-open-id">项目编号</label>
+      <div class="home-open-row">
+        <input id="home-open-id" name="project-id" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="80" placeholder="例如 4b2ff84e595d48d196d1cba3f6bc47de" aria-describedby="home-open-hint">
+        <button type="submit" class="fw-primary-action" id="home-open-submit">按编号打开</button>
+      </div>
+      <p id="home-open-error" class="home-open-error" role="alert" hidden></p>
+      <p id="home-open-hint" class="home-open-hint">只能包含字母、数字、下划线和连字符；打开后仍按原有 /?project=… 深链接进入剧本页。</p>
+    </form>
+  </section>
+
+  <footer class="home-foot">
+    <p>项目名称、阶段与时间来自本机最近记录和当前可读取的项目状态；打开时会再次校验，失效、无权或身份不一致的项目会明确标注。</p>
+  </footer>
+</main>
+</body>
+</html>

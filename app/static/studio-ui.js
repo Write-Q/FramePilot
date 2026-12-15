@@ -30,7 +30,7 @@ window.FramePilotStudio=(()=>{
     const root=node('div','studio-root');root.id='studio-root';root.dataset.stage=stage;
     /* ---------- 顶栏 ---------- */
     const nav=node('header','studio-nav fw-topbar');nav.id='studio-nav';nav.setAttribute('aria-label','制作工作台');
-    const brand=FW?FW.brand.el({href:'/'}):(()=>{const a=node('a','studio-brand fw-brand','FramePilot');a.href='/';a.setAttribute('aria-label','返回 FramePilot 首页');return a;})();
+    const brand=FW?FW.brand.el({href:'/home'}):(()=>{const a=node('a','studio-brand fw-brand','FramePilot');a.href='/home';a.setAttribute('aria-label','返回 FramePilot 项目首页');return a;})();
     nav.append(brand);
     const projectChip=FW?FW.projects.chip({stage,onLoadProject:id=>{const url=new URL(location.href);url.searchParams.set('project',id);url.searchParams.delete('board');url.searchParams.delete('thread');location.assign(url.pathname+url.search);}}):null;
     if(projectChip)nav.append(projectChip.el);

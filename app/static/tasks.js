@@ -644,7 +644,7 @@
         settingsLink.append(icon, document.createTextNode('设置'));
         actions.push(settingsLink);
         var built = Frameow.chrome.mount({
-          homeHref: '/',
+          homeHref: '/home',
           current: 'tasks',
           nav: true,
           projectId: projectId || undefined,

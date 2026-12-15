@@ -48,7 +48,7 @@ def create_app(*, database_url=None, provider=None, storyboard_provider=None, re
     async def frameow_cache_control(request, call_next):
         response = await call_next(request)
         path = request.url.path
-        if path in ('/', '/storyboard', '/editing', '/settings', '/tasks', '/play'):
+        if path in ('/', '/home', '/storyboard', '/editing', '/settings', '/tasks', '/play'):
             response.headers['Cache-Control'] = 'no-store'
         elif path.startswith('/static/'):
             response.headers['Cache-Control'] = 'no-cache'
@@ -66,6 +66,10 @@ def create_app(*, database_url=None, provider=None, storyboard_provider=None, re
     @app.get('/', include_in_schema=False)
     def home():
         return FileResponse(static / 'index.html')
+
+    @app.get('/home', include_in_schema=False)
+    def project_home():
+        return FileResponse(static / 'home.html')
 
     @app.get('/storyboard', include_in_schema=False)
     def storyboard_page():

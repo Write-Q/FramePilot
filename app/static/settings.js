@@ -225,7 +225,7 @@
         tasksLink.append(icon, document.createTextNode('任务'));
         actions.push(tasksLink);
         Frameow.chrome.mount({
-          homeHref: '/',
+          homeHref: '/home',
           current: 'settings',
           nav: true,
           projectId: projectId || undefined,

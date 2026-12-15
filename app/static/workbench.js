@@ -54,7 +54,7 @@ async function render(value,{discardDraft=false}={}){
  clearActionMessage();
  const previousProject=project?.id;
  if(project?.id!==value.id)activeFacet='theme';project=value;const s=value.state;
- $('output').hidden=false;$('project-id').value=value.id;localStorage.setItem('framepilot:last-project',value.id);
+ $('output').hidden=false;$('project-id').value=value.id;try{localStorage.setItem('framepilot:last-project',value.id);}catch{}
  let dataLink=$('data-link');
  if(!dataLink){
   dataLink=el('a','项目资料');dataLink.id='data-link';
@@ -134,7 +134,7 @@ async function resume(action){
 }
 $('revise').onclick=()=>resume('revise');$('confirm').onclick=()=>resume('confirm');
 $('clarify').onclick=()=>resume('clarify');$('choose-direction').onclick=()=>resume('choose');
-$('project-id').value=localStorage.getItem('framepilot:last-project')||'';
+ $('project-id').value=(()=>{try{return localStorage.getItem('framepilot:last-project')||'';}catch{return '';}})();
 document.addEventListener('input',saveEditorDraft);
 document.addEventListener('change',saveEditorDraft);
 
@@ -156,7 +156,7 @@ async function streamApi(url, body) {
           if(!line.startsWith('data: '))continue;
           const item=JSON.parse(line.slice(6)), data=item.data;
           if(item.event==='project'){
-            $('project-id').value=data.id;localStorage.setItem('framepilot:last-project',data.id);
+ $('project-id').value=data.id;try{localStorage.setItem('framepilot:last-project',data.id);}catch{}
           }else if(item.event==='stage'){
             generated='';$('live-text').textContent='正在整理内容…';
             $('live-stage').textContent=({brainstorm:'提出候选故事方向',plan:'构思故事骨架',compose:'编写完整剧本',extract:'提取故事卡片',review:'审核连续性与合理性',revise:'修订故事'})[data.task]||'正在处理故事';

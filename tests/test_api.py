@@ -26,6 +26,10 @@ def test_input_missing_and_pages(client):
     assert client.post('/api/projects', json={'story': '  '}).status_code == 422
     assert client.get('/api/projects/missing').status_code == 404
     assert client.get('/').status_code == 200
+    home = client.get('/home')
+    assert home.status_code == 200
+    assert '项目首页' in home.text and home.headers.get('cache-control') == 'no-store'
+    assert '剧本 · 帧喵 Frameow' in client.get('/').text
     assert '/static/swagger/swagger-ui-bundle.js' in client.get('/docs').text
     assert client.get('/static/swagger/swagger-ui-bundle.js').status_code == 200
     assert 'DEEPSEEK_API_KEY' not in client.get('/api/health').text
