@@ -1,6 +1,7 @@
 'use strict';
 window.StoryboardVideo = (() => {
   let loadedFor='', generation=0, modelProfiles=[], runs=[], intentContext='', historyFailureFor=null;
+  let syncSession=null, syncSeq=0, syncEntry=null;
   const pendingActions=new Map();
   const identity=()=>current?`${project?.id}:${current.id}:${current.version}`:'';
   const labels={queued:'等待生成服务处理',submitting:'正在提交生成请求',submitted:'已提交，等待结果',running:'正在生成',polling:'正在查询结果',succeeded:'已生成',failed:'生成失败',unknown:'结果未知',cancelled:'已取消'};
@@ -21,6 +22,8 @@ window.StoryboardVideo = (() => {
     try {const url=new URL(value,location.origin);return url.origin===location.origin&&['http:','https:'].includes(url.protocol)&&!url.username&&!url.password?url.href:null;}catch{return null;}
   }
   function availability() {
+    if(syncSession&&(syncSession.loadedIdentity!==identity()||selected!==syncSession.selectedAtOpen))closeSync('context');
+    markSyncCurrent();
     const pending=current&&readMemory(pendingKey()), selectedShot=shot();
     if(pending){
       const value=pending.profile.profile_id+':'+pending.profile.version;
@@ -229,8 +232,10 @@ window.StoryboardVideo = (() => {
     }
     const shownFor = identity();
     window.StoryboardSemanticReview?.render($('semantic-review'), runs, () => shownFor === identity() && loadedFor === shownFor, canSelect);
+    renderSyncEntry();
   }
   async function refresh() {
+    closeSync('refresh');
     const ticket=++generation, requested=identity();
     loadedFor='';historyFailureFor=null;runs=[];$('video-runs').replaceChildren();
     $('video-service-status').textContent='正在读取视频服务状态…';
@@ -274,5 +279,576 @@ window.StoryboardVideo = (() => {
     const item=await api(prefix+'/model-profiles',{name:$('video-config-name').value,purpose:'video',adapter:'ark_seedance',base_url:'https://ark.cn-beijing.volces.com/api/v3',model:$('video-config-model').value.trim(),api_key_env:$('video-config-env').value.trim(),capabilities:{first_frame:true},video_options:{resolution:$('video-config-resolution').value,generate_audio:$('video-config-audio').checked,watermark:true}});
     await profiles(item.id+':'+item.version,'video');$('video-config-details').open=false;notice('视频配置已保存；未调用生成，服务权限尚待真实验证。');
   });};
-  return {availability,refresh,setProfiles};
+  /* ---------- 同步审片：同镜头两条当前版本成功视频的只读审阅 ---------- */
+  const SYNC_SIDE={a:'A',b:'B'};
+  const syncFmt=value=>{const total=Number.isFinite(value)&&value>0?value:0;const m=Math.floor(total/60),s=total-m*60;return String(m).padStart(2,'0')+':'+s.toFixed(1).padStart(4,'0');};
+  function syncCurrentInfo(){
+    if(!current||!project)return {eligible:false,reason:'载入分镜后可同步审片。'};
+    if(loadedFor!==identity())return {eligible:false,reason:'请先刷新当前分镜的视频记录，再同步审片。'};
+    if(current.current_version!==undefined&&current.version!==current.current_version)return {eligible:false,reason:`历史版本 V${current.version} 只读：可在下方单独回看视频，请切回当前版本 V${current.current_version} 再同步审片。`};
+    if(current.confirmed!==true)return {eligible:false,reason:'当前分镜尚未人工确认；确认后才能同步审片与选用。'};
+    if(current.source_current===false||current.source_confirmed===false)return {eligible:false,reason:'来源剧本已变化或尚未确认；当前分镜不可用于同步审片与选用。'};
+    return {eligible:true,reason:''};
+  }
+  function syncCandidates(){
+    const info=syncCurrentInfo();
+    if(!info.eligible)return {...info,shots:[]};
+    const map=new Map();
+    for(const run of runs){
+      if(!run||run.status!=='succeeded'||run.applicable!==true||!run.id)continue;
+      if(run.version!==current.version||run.version!==current.current_version)continue;
+      if(!mediaUrl(run.media_url))continue;
+      if(run.manifest?.storyboard_id&&run.manifest.storyboard_id!==current.id)continue;
+      const list=map.get(run.shot_key)||[];
+      if(!list.some(item=>item.id===run.id))list.push(run);
+      map.set(run.shot_key,list);
+    }
+    const sourceShots=Array.isArray(current?.content?.shots)?current.content.shots:(Array.isArray(draft?.shots)?draft.shots:[]);
+    const shots=[],seen=new Set();
+    sourceShots.forEach((item,index)=>{
+      const key=item?.key; if(!key||seen.has(key))return; seen.add(key);
+      const list=(map.get(key)||[]).slice();
+      if(list.length===2){const selected=list.find(r=>r.selected);if(selected)list.sort((x,y)=>x.id===selected.id?-1:(y.id===selected.id?1:0));}
+      shots.push({key,index,purpose:item.purpose||'',candidates:list});
+    });
+    for(const [key,list] of map){if(!seen.has(key))shots.push({key,index:-1,purpose:'',candidates:list});}
+    return {eligible:true,reason:'',shots};
+  }
+  function syncCandidateLabel(run){
+    const ms=run.output?.metadata?.duration_ms;
+    const dur=Number.isFinite(ms)?` · 实测 ${(ms/1000).toFixed(2)} 秒`:'';
+    return `视频任务 ${String(run.id).slice(0,8)}${dur}${run.selected?' · 当前采用':''}`;
+  }
+  function syncDefaultPair(list){
+    if(!Array.isArray(list)||list.length<2)return null;
+    const selected=list.find(r=>r.selected);
+    if(list.length===2)return selected?[selected,list.find(r=>r.id!==selected.id)]:[list[0],list[1]];
+    return selected?[selected,list.find(r=>r.id!==selected.id)]:[list[0],list[1]];
+  }
+  function ensureSyncEntry(){
+    if(syncEntry&&syncEntry.isConnected)return syncEntry;
+    const panel=$('video-runtime-panel'); if(!panel)return null;
+    const box=node('section',undefined,'sync-entry');
+    box.id='sync-review-entry';
+    box.setAttribute('aria-labelledby','sync-entry-title');
+    const form=$('video-form');
+    if(form&&form.parentElement===panel)form.before(box); else panel.append(box);
+    box.addEventListener('click',event=>{
+      const trigger=event.target.closest('[data-sync-open]');
+      if(!trigger)return;
+      const row=trigger.closest('.sync-row'), key=trigger.dataset.syncOpen;
+      const note=row?.querySelector('.sync-row-msg');
+      const a=row?.querySelector('[data-sync-pick="a"]'), b=row?.querySelector('[data-sync-pick="b"]');
+      let ids=null;
+      if(a&&b){
+        if(!a.value||!b.value||a.value===b.value){ if(note){note.textContent='请选择两条不同的候选视频（A 与 B 不能相同）。';note.hidden=false;} return; }
+        ids=[a.value,b.value];
+      }
+      if(note)note.hidden=true;
+      openSync(key,ids);
+    });
+    box.addEventListener('change',event=>{
+      const select=event.target.closest('[data-sync-pick]');
+      if(!select)return;
+      const row=select.closest('.sync-row'); if(!row)return;
+      const a=row.querySelector('[data-sync-pick="a"]'), b=row.querySelector('[data-sync-pick="b"]'), trigger=row.querySelector('[data-sync-open]'), note=row.querySelector('.sync-row-msg');
+      const same=!!(a&&b&&a.value&&b.value&&a.value===b.value);
+      if(trigger)trigger.disabled=same;
+      if(note){note.hidden=!same;note.textContent=same?'请选择两条不同的候选视频（A 与 B 不能相同）。':'';}
+    });
+    syncEntry=box;
+    return box;
+  }
+  function renderSyncEntry(){
+    const box=ensureSyncEntry(); if(!box)return;
+    const info=syncCurrentInfo();
+    box.hidden=!current;
+    if(!current){box.replaceChildren();return;}
+    const fragment=document.createDocumentFragment();
+    const head=node('div',undefined,'sync-entry-head');
+    const copy=node('div',undefined,'sync-entry-copy');
+    const title=node('h3','同步审片'); title.id='sync-entry-title';
+    copy.append(title,node('p','同镜头两条当前版本成功视频可并排同步播放。审阅与选用分开：播放不会自动通过审核；只有明确点击「采用 A/B」才会调用原选用接口。','sync-entry-sub'));
+    head.append(copy);
+    fragment.append(head);
+    if(!info.eligible){
+      const note=node('p',info.reason,'sync-entry-note'); note.dataset.syncReason='ineligible';
+      fragment.append(note);
+      box.replaceChildren(fragment); markSyncCurrent(); return;
+    }
+    const data=syncCandidates();
+    const withAny=data.shots.filter(item=>item.candidates.length);
+    if(!withAny.length){
+      const note=node('p','当前版本还没有成功且适用的视频候选（0 条）；不会自动生成视频来凑对比。','sync-entry-note'); note.dataset.syncReason='none';
+      fragment.append(note); box.replaceChildren(fragment); markSyncCurrent(); return;
+    }
+    const list=node('div',undefined,'sync-shot-list');
+    for(const item of withAny){
+      const row=node('div',undefined,'sync-row');
+      row.dataset.syncShot=item.key;
+      row.dataset.syncCount=String(item.candidates.length);
+      const rowHead=node('div',undefined,'sync-row-head');
+      const idx=item.index>=0?pad2(item.index+1):'--';
+      const name=node('strong',`镜 ${idx} · ${item.key}`,'sync-row-title');
+      rowHead.append(name);
+      const currentChip=node('span','当前镜','sync-current-chip'); currentChip.dataset.syncCurrent=''; currentChip.hidden=true;
+      rowHead.append(currentChip);
+      rowHead.append(node('span',`${item.candidates.length} 条当前版本成功候选`,'sync-count-chip'));
+      if(item.candidates.length===1){
+        row.append(rowHead,node('p','仅 1 条成功候选，无法同步对比；可在下方单独播放或选用。','sync-row-hint'));
+      }else if(item.candidates.length===2){
+        row.append(rowHead,node('p',`候选 A：${syncCandidateLabel(item.candidates[0])}；候选 B：${syncCandidateLabel(item.candidates[1])}`,'sync-row-hint'));
+        const open=node('button','同步审片','sync-open-button'); open.type='button'; open.dataset.syncOpen=item.key;
+        row.append(open);
+      }else{
+        row.append(rowHead);
+        const pick=node('div',undefined,'sync-pick');
+        const makeSelect=(side,index,preferred)=>{
+          const label=node('label',`候选 ${SYNC_SIDE[side]}`, 'sync-pick-label');
+          const select=node('select'); select.dataset.syncPick=side; select.setAttribute('aria-label',`候选 ${SYNC_SIDE[side]}`);
+          item.candidates.forEach(run=>{const option=node('option',syncCandidateLabel(run));option.value=run.id;select.append(option);});
+          if(preferred)select.value=preferred;
+          label.append(select);
+          return label;
+        };
+        const selected=item.candidates.find(r=>r.selected)||item.candidates[0];
+        const second=item.candidates.find(r=>r.id!==selected.id)||item.candidates[1];
+        const a=makeSelect('a',0,selected.id), b=makeSelect('b',1,second.id);
+        const open=node('button','同步审片','sync-open-button'); open.type='button'; open.dataset.syncOpen=item.key;
+        pick.append(a,b,open);
+        row.append(pick,node('p','','sync-row-msg'));
+        row.querySelector('.sync-row-msg').hidden=true;
+      }
+      list.append(row);
+    }
+    fragment.append(list);
+    const missing=data.shots.filter(item=>!item.candidates.length).length;
+    if(missing)fragment.append(node('p',`另有 ${missing} 镜当前版本没有成功候选；不会为了对比自动生成。`,'sync-entry-note'));
+    box.replaceChildren(fragment);
+    markSyncCurrent();
+  }
+  function markSyncCurrent(){
+    if(!syncEntry)return;
+    const key=shot()?.key;
+    for(const row of syncEntry.querySelectorAll('.sync-row')){
+      const currentRow=row.dataset.syncShot===key;
+      row.classList.toggle('is-current',currentRow);
+      const chip=row.querySelector('[data-sync-current]');
+      if(chip)chip.hidden=!currentRow;
+    }
+  }
+  function pad2(value){return String(value).padStart(2,'0');}
+
+  function buildSyncDialog(session){
+    const dialog=document.createElement('dialog');
+    dialog.id='sync-review-dialog'; dialog.className='sync-dialog';
+    dialog.setAttribute('aria-labelledby','sync-title');
+    const shell=node('div',undefined,'sync-shell');
+    const head=node('header',undefined,'sync-head');
+    const heading=node('div',undefined,'sync-heading');
+    heading.append(node('span','SYNC REVIEW / 同步审片','eyebrow'));
+    const title=node('h2',undefined,'sync-title'); title.id='sync-title';
+    const sub=node('p',undefined,'sync-subtitle'); sub.id='sync-subtitle';
+    heading.append(title,sub);
+    const close=node('button','关闭','sync-close'); close.type='button'; close.setAttribute('aria-label','关闭同步审片');
+    head.append(heading,close);
+    const sides=node('div',undefined,'sync-sides');
+    const els={sides:{},status:{},meta:{},duration:{},adopt:{},audioNote:{}};
+    for(const side of ['a','b']){
+      const run=session.pair[side];
+      const card=node('section',undefined,'sync-side'); card.dataset.syncSide=side;
+      const top=node('div',undefined,'sync-side-head');
+      top.append(node('span',`候选 ${SYNC_SIDE[side]}`,'sync-side-label'),node('span','','sync-side-meta'));
+      const stage=node('div',undefined,'sync-stage');
+      const video=document.createElement('video');
+      video.controls=false; video.playsInline=true; video.preload='auto'; video.muted=true;
+      video.setAttribute('aria-label',`候选 ${SYNC_SIDE[side]}：${run.shot_key} V${run.version} 视频`);
+      video.dataset.syncVideo=side;
+      const status=node('div','正在加载视频…','sync-status'); status.dataset.syncStatus=side;
+      stage.append(video,status);
+      const foot=node('div',undefined,'sync-side-foot');
+      const duration=node('span','时长读取中','sync-duration');
+      const adopt=node('button',`采用 ${SYNC_SIDE[side]}`,'sync-adopt'); adopt.type='button'; adopt.dataset.syncAdopt=side;
+      foot.append(duration,adopt);
+      const audioNote=node('p','','sync-audio-note'); audioNote.dataset.syncAudioNote=side;
+      card.append(top,stage,foot,audioNote);
+      sides.append(card);
+      els.sides[side]=card; els.status[side]=status; els.meta[side]=top.querySelector('.sync-side-meta'); els.duration[side]=duration; els.adopt[side]=adopt; els.audioNote[side]=audioNote;
+      session.videos[side]=video;
+    }
+    const controls=node('div',undefined,'sync-controls');
+    const play=node('button','播放','sync-play'); play.type='button'; play.dataset.syncAction='play'; play.disabled=true;
+    const progressLabel=node('label','同步播放','sync-progress-label'); progressLabel.htmlFor='sync-progress';
+    const slider=document.createElement('input'); slider.id='sync-progress'; slider.className='sync-progress'; slider.type='range'; slider.min='0'; slider.max='1'; slider.step='0.01'; slider.value='0'; slider.setAttribute('aria-label','同步播放进度');
+    const time=node('span','00:00.0 / 00:00.0','sync-time'); time.dataset.syncTime='';
+    const audio=node('div',undefined,'sync-audio'); audio.setAttribute('role','group'); audio.setAttribute('aria-label','声音来源');
+    audio.append(node('span','声音','sync-audio-label'));
+    const audioButtons={};
+    for(const side of ['a','b']){
+      const b=node('button',SYNC_SIDE[side],'sync-audio-button'); b.type='button'; b.dataset.syncAudio=side; b.setAttribute('aria-pressed',side==='a'?'true':'false'); b.setAttribute('aria-label',`只让候选 ${SYNC_SIDE[side]} 出声`);
+      audio.append(b); audioButtons[side]=b;
+    }
+    controls.append(play,progressLabel,slider,time,audio);
+    const msg=node('p','','sync-message'); msg.dataset.syncMessage=''; msg.setAttribute('role','status'); msg.setAttribute('aria-live','polite');
+    const hint=node('p','同步播放以较长片为时钟，短片到片尾保持末帧；只允许一路有声。审阅不会自动通过审核或改写剪辑时间线；采用只调用原视频选用接口。','sync-hint');
+    shell.append(head,sides,controls,msg,hint);
+    dialog.append(shell);
+    session.dialog=dialog;
+    session.els={...els,play,slider,time,msg,audioButtons,close};
+    session.audioNotes={a:'',b:''};
+    return dialog;
+  }
+  function syncSideOfMaster(session){return session.master==='a'?'b':'a';}
+  function syncUpdate(){
+    const s=syncSession; if(!s)return;
+    const {els}=s;
+    for(const side of ['a','b']){
+      const run=s.pair[side], status=els.status[side], video=s.videos[side];
+      if(s.failed[side]){status.textContent='加载失败：'+s.failed[side];status.dataset.state='error';}
+      else if(s.ready[side]){status.textContent=`已就绪 · 实测 ${Number(s.durations[side]).toFixed(2)} 秒`;status.dataset.state='ready';}
+      else {status.textContent='正在加载视频…';status.dataset.state='loading';}
+      els.meta[side].textContent=`视频任务 ${String(run.id).slice(0,8)} · V${run.version}${run.selected?' · 当前采用':''}`;
+      els.duration[side].textContent=s.durations[side]?`实测 ${s.durations[side].toFixed(2)} 秒`:'时长读取中';
+      els.audioNote[side].textContent=s.audioNotes[side]||'';
+      const adopt=els.adopt[side];
+      adopt.textContent=run.selected?'当前已采用':`采用 ${SYNC_SIDE[side]}`;
+      const readyBoth=s.ready.a&&s.ready.b&&!s.failed.a&&!s.failed.b;
+      const blocked=!readyBoth||!!s.adoptBusy||!canSelect();
+      adopt.disabled=!!run.selected||blocked;
+      adopt.title=run.selected?'该候选已是当前采用':!readyBoth?'请等待两路视频都就绪且无加载错误':!canSelect()?'请先保存并确认当前分镜，再选用视频':`采用候选 ${SYNC_SIDE[side]}（调用原选用接口并重新读取记录）`;
+      adopt.dataset.selectable=String(!blocked&&!run.selected);
+    }
+    const readyBoth=s.ready.a&&s.ready.b&&!s.failed.a&&!s.failed.b;
+    els.play.textContent=s.playing?'暂停':'播放';
+    els.play.disabled=!readyBoth||!!s.adoptBusy;
+    const md=s.durations[s.master]||0;
+    els.slider.max=String(md||1);
+    els.slider.disabled=!readyBoth;
+    if(!s.dragging){const master=s.videos[s.master];els.slider.value=String(Math.min(md||0,master?master.currentTime:0));els.time.textContent=`${syncFmt(master?master.currentTime:0)} / ${syncFmt(md)}`;}
+    for(const side of ['a','b'])els.audioButtons[side].setAttribute('aria-pressed',String(s.audible===side));
+    let text=s.msg;
+    if(!text){
+      if(!readyBoth&&!s.failed.a&&!s.failed.b)text='正在加载两路视频；两路都就绪后才可开始同步播放。';
+      else if(!readyBoth)text='有候选视频加载失败：已禁用同步播放与采用，请关闭后核对素材。';
+      else if(s.adoptBusy)text=`正在采用候选 ${SYNC_SIDE[s.adoptBusy]} 并核对服务端记录…`;
+      else if(!canSelect())text=dirty?'分镜有未保存修改：可以只读审片，保存并确认后才能采用。':'当前不可选用；仅可只读审阅。';
+      else text='两路已就绪，点击播放开始同步审片。';
+    }
+    els.msg.textContent=text;
+    els.msg.dataset.tone=s.msgTone||'';
+  }
+  function syncApplyAudio(){
+    const s=syncSession; if(!s)return;
+    for(const side of ['a','b']){const video=s.videos[side];if(video)video.muted=s.audible!==side;}
+    syncUpdate();
+  }
+  function syncFail(session,side,message){
+    if(syncSession!==session)return;
+    if(session.failed[side])return;
+    session.failed[side]=message; session.loading[side]=false; session.ready[side]=false;
+    try{session.videos[side]?.pause();}catch{}
+    if(session.playing){session.playing=false;cancelAnimationFrame(session.raf);for(const s of ['a','b']){try{session.videos[s]?.pause();}catch{}}}
+    session.msg='候选 '+SYNC_SIDE[side]+' 加载失败：'+message+'。已禁用同步播放与采用；请关闭后核对素材。'; session.msgTone='error';
+    syncUpdate();
+  }
+  function syncReadyCheck(session){
+    if(syncSession!==session)return;
+    if((session.ready.a&&session.ready.b)||session.failed.a||session.failed.b){
+      clearTimeout(session.timer); session.timer=null;
+    }
+    const readyBoth=session.ready.a&&session.ready.b&&!session.failed.a&&!session.failed.b;
+    if(readyBoth&&!session.settled){
+      session.settled=true;
+      session.master=(session.durations.a>=session.durations.b)?'a':'b';
+      const selectedSide=['a','b'].find(side=>session.pair[side].selected);
+      session.audible=selectedSide||session.master;
+      for(const side of ['a','b']){try{session.videos[side].currentTime=0;}catch{}}
+      session.msg=''; session.msgTone='';
+      syncApplyAudio();
+      return;
+    }
+    syncUpdate();
+  }
+  async function syncReloadRuns(loadedIdentity){
+    const value=await api(boardUrl()+'/video-runs?version='+current.version);
+    if(loadedIdentity!==identity())return null;
+    loadedFor=loadedIdentity;
+    runs=value.runs||[];
+    showRuns(runs);
+    availability();
+    return runs;
+  }
+  async function syncAdopt(side){
+    const s=syncSession; if(!s||s.adoptBusy)return;
+    const run=s.pair[side];
+    if(!run||run.selected||!s.ready.a||!s.ready.b||s.failed.a||s.failed.b)return;
+    if(!canSelect()){s.msg=dirty?'请先保存分镜修改并确认后再采用。':'请先保存并确认当前分镜后再采用。';s.msgTone='warn';syncUpdate();return;}
+    s.adoptBusy=side; s.msg=''; s.msgTone=''; syncUpdate();
+    const loadedIdentity=s.loadedIdentity; let failure=null;
+    try{await api(boardUrl()+'/video-runs/'+encodeURIComponent(run.id)+'/select',{expected_version:current.version});}
+    catch(error){failure=error;}
+    if(syncSession!==s||loadedIdentity!==identity())return;
+    let fresh=null;
+    try{fresh=await syncReloadRuns(loadedIdentity);}
+    catch(error){fresh=null;}
+    if(syncSession!==s||loadedIdentity!==identity())return;
+    if(fresh){
+      const after=fresh.find(r=>r.id===run.id);
+      for(const key of ['a','b']){const match=fresh.find(r=>r.id===s.pair[key].id);if(match)s.pair[key]=match;}
+      if(after?.selected){s.msg=`已采用候选 ${SYNC_SIDE[side]}；已重新读取服务端记录确认。`;s.msgTone='ok';}
+      else if(failure){s.msg=(failure.status===409?'选用冲突：':'请求结果未确认：')+'服务端记录显示当前尚未采用该候选；已重新读取记录，请核对后再决定，不要盲目重试。';s.msgTone='warn';}
+      else{s.msg='服务端记录未显示该候选已被采用；请核对后再决定。';s.msgTone='warn';}
+    }else{
+      s.msg='选用请求'+(failure?'未能确认':'已完成')+'，但重新读取服务端记录失败，无法确认结果；请关闭后刷新核对，不要盲目重试。'+(failure?`（${failure.message}）`:'');s.msgTone='warn';
+    }
+    s.adoptBusy=null;
+    syncUpdate();
+  }
+  function syncClearTick(session){if(session.raf){cancelAnimationFrame(session.raf);session.raf=0;}}
+  function syncEnd(){
+    const s=syncSession; if(!s)return;
+    s.playing=false; s.held=true; syncClearTick(s);
+    for(const side of ['a','b']){try{s.videos[side].pause();}catch{}}
+    const md=s.durations[s.master]||0;
+    try{s.videos[s.master].currentTime=md;}catch{}
+    s.els.slider.value=String(md);
+    s.els.time.textContent=`${syncFmt(md)} / ${syncFmt(md)}`;
+    s.msg='播放结束。'; s.msgTone='';
+    syncUpdate();
+  }
+  function syncPause(reason){
+    const s=syncSession; if(!s)return;
+    s.playing=false; syncClearTick(s);
+    for(const side of ['a','b']){try{s.videos[side].pause();}catch{}}
+    if(reason){s.msg=reason;s.msgTone='warn';}
+    syncUpdate();
+  }
+  async function syncStartPlayback(){
+    const s=syncSession; if(!s||s.playing||!s.ready.a||!s.ready.b||s.failed.a||s.failed.b)return;
+    const masterSide=s.master, slaveSide=syncSideOfMaster(s);
+    const master=s.videos[masterSide], slave=s.videos[slaveSide], md=s.durations[masterSide], sd=s.durations[slaveSide];
+    if(master.currentTime>=md-0.02){try{master.currentTime=0;slave.currentTime=0;}catch{}}
+    const target=master.currentTime;
+    s.held=target>=sd-0.02;
+    try{slave.currentTime=Math.min(target,Math.max(0,sd-0.02));}catch{}
+    if(s.held){try{slave.pause();}catch{}}
+    s.playing=true; s.msg=''; s.msgTone='';
+    const plays=[master.play()]; if(!s.held)plays.push(slave.play());
+    const results=await Promise.allSettled(plays);
+    if(syncSession!==s)return;
+    if(results[0].status==='rejected'){s.playing=false;for(const side of ['a','b']){try{s.videos[side].pause();}catch{}}s.msg='浏览器阻止了播放，请再次点击播放。';s.msgTone='warn';syncUpdate();return;}
+    if(results[1]&&results[1].status==='rejected'){s.playing=false;try{master.pause();}catch{}s.msg='候选 '+SYNC_SIDE[slaveSide]+' 无法播放，已暂停；请关闭后核对素材。';s.msgTone='warn';syncUpdate();return;}
+    syncUpdate(); syncTick();
+    setTimeout(()=>{if(syncSession===s&&s.playing)syncAudioHints();},520);
+  }
+  function syncAudioHints(){
+    const s=syncSession; if(!s)return;
+    let changed=false;
+    for(const side of ['a','b']){
+      const v=s.videos[side]; if(!v||!s.ready[side])continue;
+      let bytes=null;
+      if(typeof v.webkitAudioDecodedByteCount==='number')bytes=v.webkitAudioDecodedByteCount;
+      else if(typeof v.mozHasAudio==='boolean')bytes=v.mozHasAudio?1:0;
+      let note='';
+      if(bytes===0&&s.playing&&v.currentTime>0.05)note='浏览器尚未解码到音轨：该候选可能没有声音，请核对素材。';
+      if(note!==s.audioNotes[side]){s.audioNotes[side]=note;changed=true;}
+    }
+    if(changed)syncUpdate();
+  }
+  function syncTick(){
+    const s=syncSession; if(!s||!s.playing)return;
+    const masterSide=s.master, slaveSide=syncSideOfMaster(s), master=s.videos[masterSide], slave=s.videos[slaveSide];
+    const md=s.durations[masterSide], sd=s.durations[slaveSide];
+    if(master.ended||master.currentTime>=md-0.02){syncEnd();return;}
+    if(!s.dragging){const t=Math.min(md,master.currentTime);s.els.slider.value=String(t);s.els.time.textContent=`${syncFmt(t)} / ${syncFmt(md)}`;}
+    if(!master.seeking&&!s.seekBusy){
+      if(sd&&master.currentTime>=sd-0.02){
+        if(!s.held){s.held=true;try{slave.pause();}catch{}s.msg='候选 '+SYNC_SIDE[slaveSide]+' 已到片尾并保持末帧；'+SYNC_SIDE[masterSide]+' 继续播放。'+(s.audible===slaveSide?'当前声音在短片，已随片尾结束；可切换声音来源。':'当前声音来自长片。');s.msgTone='';syncUpdate();}
+      }else if(s.held&&master.currentTime<sd-0.05){
+        s.held=false;try{slave.currentTime=master.currentTime;}catch{}try{slave.play().catch(()=>{});}catch{}s.msg='';s.msgTone='';syncUpdate();
+      }
+      if(!s.held&&!slave.seeking&&!slave.paused){
+        const drift=slave.currentTime-master.currentTime;
+        const audibleSlave=s.audible===slaveSide;
+        const hard=audibleSlave?0.08:0.12;
+        if(Math.abs(drift)>hard){
+          try{slave.currentTime=Math.min(master.currentTime,Math.max(0,sd-0.001));}catch{}
+          try{slave.playbackRate=1;}catch{}
+        }else if(!audibleSlave){
+          if(Math.abs(drift)>0.03){try{slave.playbackRate=Math.max(0.92,Math.min(1.08,1-drift*0.8));}catch{}}
+          else if(slave.playbackRate!==1){try{slave.playbackRate=1;}catch{}}
+        }else if(slave.playbackRate!==1){try{slave.playbackRate=1;}catch{}}
+      }
+    }
+    s.raf=requestAnimationFrame(syncTick);
+  }
+  function syncWaitSeek(videos){
+    return new Promise(resolve=>{
+      let pending=videos.length, done=false;
+      const finish=()=>{if(done)return;done=true;clearTimeout(timer);resolve();};
+      const timer=setTimeout(finish,380);
+      for(const v of videos){
+        const onEnd=()=>{v.removeEventListener('seeked',onEnd);pending--;if(pending<=0)finish();};
+        v.addEventListener('seeked',onEnd);
+      }
+    });
+  }
+  async function syncSeek(t){
+    const s=syncSession; if(!s||!s.ready.a||!s.ready.b||s.seekBusy||s.failed.a||s.failed.b)return;
+    const wasPlaying=s.playing; s.seekBusy=true;
+    if(s.playing){s.playing=false;syncClearTick(s);}
+    for(const side of ['a','b']){try{s.videos[side].pause();}catch{}}
+    const masterSide=s.master, slaveSide=syncSideOfMaster(s), master=s.videos[masterSide], slave=s.videos[slaveSide];
+    const md=s.durations[masterSide], sd=s.durations[slaveSide];
+    const target=Math.max(0,Math.min(Number(t)||0,md));
+    if(target>=md-0.02){
+      try{master.currentTime=md;slave.currentTime=sd;}catch{}
+      s.seekBusy=false; syncEnd(); return;
+    }
+    try{master.currentTime=target;slave.currentTime=Math.min(target,Math.max(0,sd-0.02));}catch{}
+    await syncWaitSeek([master,slave]);
+    if(syncSession!==s)return;
+    s.seekBusy=false;
+    s.els.slider.value=String(target);
+    s.els.time.textContent=`${syncFmt(target)} / ${syncFmt(md)}`;
+    if(wasPlaying){await syncStartPlayback();}
+    else{
+      s.msg=target>=sd-0.02?'已定位到片尾：短片保持在末帧，长片停在该位置。':'';
+      s.msgTone='';
+      syncUpdate();
+    }
+  }
+  function openSync(shotKey,runIds){
+    closeSync('reopen');
+    const data=syncCandidates(); if(!data.eligible)return;
+    const item=data.shots.find(entry=>entry.key===shotKey); if(!item)return;
+    let pairA=null,pairB=null;
+    if(Array.isArray(runIds)&&runIds.length===2){
+      pairA=item.candidates.find(run=>run.id===runIds[0]);
+      pairB=item.candidates.find(run=>run.id===runIds[1]);
+      if(!pairA||!pairB||pairA.id===pairB.id)return;
+    }else{
+      const pair=syncDefaultPair(item.candidates); if(!pair)return;
+      pairA=pair[0]; pairB=pair[1];
+    }
+    const session={
+      token:++syncSeq, loadedIdentity:identity(), shotKey, selectedAtOpen:selected, pair:{a:pairA,b:pairB},
+      videos:{}, durations:{}, ready:{a:false,b:false}, loading:{a:true,b:true}, failed:{a:'',b:''},
+      master:'a', audible:'a', playing:false, held:false, dragging:false, raf:0, adoptBusy:null, seekBusy:false,
+      buffering:false, slaveBuffering:false, settled:false, msg:'', msgTone:'', audioNotes:{a:'',b:''},
+      opener:document.activeElement, dialog:null, els:null, timer:null
+    };
+    syncSession=session;
+    const dialog=buildSyncDialog(session);
+    const index=item.index>=0?item.index:selected;
+    dialog.querySelector('#sync-title').textContent=`同步审片 · 镜 ${pad2(index+1)} · ${shotKey}`;
+    dialog.querySelector('#sync-subtitle').textContent=`${current.content?.title||draft?.title||'分镜'} · V${current.version} · 两条候选必须来自同镜头、同当前版本；采用后仍需人工审核`;
+    document.body.append(dialog);
+    document.body.classList.add('sync-open');
+    const {els}=session;
+    els.close.onclick=()=>closeSync('close');
+    dialog.addEventListener('cancel',event=>{event.preventDefault();closeSync('escape');});
+    dialog.addEventListener('click',event=>{if(event.target===dialog)closeSync('backdrop');});
+    dialog.addEventListener('close',()=>{if(syncSession===session)closeSync('closed');});
+    els.play.onclick=()=>{if(syncSession!==session)return;if(session.playing)syncPause('');else syncStartPlayback();};
+    els.slider.addEventListener('input',()=>{
+      if(syncSession!==session)return;
+      session.dragging=true;
+      const t=Number(els.slider.value)||0;
+      els.time.textContent=`${syncFmt(t)} / ${syncFmt(session.durations[session.master]||0)}`;
+    });
+    els.slider.addEventListener('change',()=>{
+      if(syncSession!==session)return;
+      session.dragging=false;
+      syncSeek(Number(els.slider.value)||0);
+    });
+    for(const side of ['a','b']){
+      els.audioButtons[side].onclick=()=>{if(syncSession!==session)return;session.audible=side;session.msg='';session.msgTone='';syncApplyAudio();setTimeout(()=>{if(syncSession===session&&session.playing)syncAudioHints();},350);};
+      els.adopt[side].onclick=()=>{if(syncSession===session)syncAdopt(side);};
+      const video=session.videos[side];
+      video.addEventListener('loadedmetadata',()=>{
+        if(syncSession!==session)return;
+        const value=video.duration;
+        if(!Number.isFinite(value)||value<=0){syncFail(session,side,'媒体时长无效（无法读取可播放时长）');return;}
+        session.durations[side]=value;
+        session.els.duration[side].textContent=`实测 ${value.toFixed(2)} 秒`;
+        syncUpdate();
+      });
+      video.addEventListener('canplay',()=>{
+        if(syncSession!==session||session.ready[side]||session.failed[side])return;
+        if(!(Number.isFinite(session.durations[side])&&session.durations[side]>0))return;
+        session.ready[side]=true; session.loading[side]=false;
+        syncReadyCheck(session);
+      });
+      video.addEventListener('error',()=>{
+        if(syncSession!==session)return;
+        const code=video.error?.code;
+        const message=code===2?'网络或媒体读取错误':code===3?'媒体解码失败':code===4?'浏览器不支持该视频格式':'未知媒体错误';
+        syncFail(session,side,message);
+      });
+      video.addEventListener('ended',()=>{if(syncSession===session&&side===session.master)syncEnd();});
+      video.addEventListener('waiting',()=>{
+        if(syncSession!==session||!session.playing)return;
+        if(side===session.master){
+          session.buffering=true;
+          try{session.videos[syncSideOfMaster(session)].pause();}catch{}
+          session.msg='主片缓冲中，已暂停另一路…'; session.msgTone=''; syncUpdate();
+          setTimeout(()=>{if(syncSession===session&&session.buffering)syncAudioHints();},300);
+        }else if(!session.held){
+          session.slaveBuffering=true;
+          session.msg='候选 '+SYNC_SIDE[side]+' 缓冲中，主片继续播放…'; session.msgTone=''; syncUpdate();
+        }
+      });
+      video.addEventListener('playing',()=>{
+        if(syncSession!==session||!session.playing)return;
+        if(side===session.master&&session.buffering){
+          session.buffering=false;
+          const slaveSide=syncSideOfMaster(session), slave=session.videos[slaveSide];
+          if(!session.held){
+            if(Math.abs(slave.currentTime-session.videos[session.master].currentTime)>0.04){try{slave.currentTime=session.videos[session.master].currentTime;}catch{}}
+            try{slave.play().catch(()=>{});}catch{}
+          }
+          session.msg=''; session.msgTone=''; syncUpdate();
+        }else if(side!==session.master&&session.slaveBuffering){
+          session.slaveBuffering=false;
+          const master=session.videos[session.master], slave=session.videos[side];
+          if(!session.held&&master&&Math.abs(slave.currentTime-master.currentTime)>0.06){try{slave.currentTime=master.currentTime;}catch{}}
+          session.msg=''; session.msgTone=''; syncUpdate();
+        }
+      });
+    }
+    try{dialog.showModal();}catch{
+      try{dialog.setAttribute('open','');}catch{}
+    }
+    syncUpdate();
+    session.timer=setTimeout(()=>{
+      if(syncSession!==session)return;
+      for(const side of ['a','b']){if(!session.ready[side]&&!session.failed[side])syncFail(session,side,'加载超时（10 秒）');}
+    },10000);
+    for(const side of ['a','b']){
+      const video=session.videos[side];
+      video.src=mediaUrl(session.pair[side].media_url);
+      try{video.load();}catch{}
+    }
+    try{els.close.focus({preventScroll:true});}catch{}
+  }
+  function closeSync(reason){
+    const s=syncSession; if(!s)return;
+    syncSession=null;
+    clearTimeout(s.timer); s.timer=null;
+    syncClearTick(s);
+    for(const side of ['a','b']){
+      const video=s.videos[side];
+      if(!video)continue;
+      try{video.pause();}catch{}
+      try{video.removeAttribute('src');video.load();}catch{}
+    }
+    if(s.dialog){try{s.dialog.close();}catch{}try{s.dialog.remove();}catch{}}
+    document.body.classList.remove('sync-open');
+    try{s.opener?.focus?.({preventScroll:true});}catch{}
+  }
+  window.addEventListener('pagehide',()=>{if(syncSession)syncPause('');});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&syncSession?.playing)syncPause('页面切到后台，已暂停同步播放。');});
+  renderSyncEntry();
+  return {availability,refresh,setProfiles,sync:{open:openSync,close:()=>closeSync('api'),state:()=>syncSession?{shotKey:syncSession.shotKey,identity:syncSession.loadedIdentity,pair:{a:syncSession.pair.a.id,b:syncSession.pair.b.id},master:syncSession.master,audible:syncSession.audible,playing:syncSession.playing,ready:{...syncSession.ready},failed:{...syncSession.failed},durations:{...syncSession.durations},adoptBusy:syncSession.adoptBusy}:null}};
 })();

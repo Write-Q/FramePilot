@@ -217,6 +217,23 @@ node --test --experimental-test-isolation=none tests\editing-ux.test.cjs
 
 回归：`studio-ui` + `editing-ux` **26/26 passed**；writer/storyboard/media/editing/api 浏览器子集 **7 passed**；资料库浏览器用例 **1 passed**（pgvector 临时库）；全量 `scripts.test_local` 首跑 565 passed / 5 skipped / 1 failed（媒体帧加载时序断言），单个文件重跑 2 passed，全量复跑 **566 passed / 5 skipped**，确认首跑为抖动并如实记录。
 
+### 4.12 R3 用户批准的四段实施（2026-12-15）
+
+按 `.runtime/frameow-r3-01a268/NEXT.md` 分四段独立提交，均未改数据库结构、模型职责与既有写接口：
+
+| 阶段 | 提交 | 内容与证据 |
+| --- | --- | --- |
+| 0 项目下拉 + 最近记录 | `9643a74`、`283420c` | 项目下拉「打开项目资料库」带当前有效 board；换项目丢弃旧 board/thread；最近记录改由真实加载成功的 `project-loaded` 事件写入，归一化阶段、真实标题、按项目保存自己的 board，失败/无权不写入；`test_frameow_recent.py` 1 passed；`final/30-project-menu-board.png` |
+| 1 关系视图 | `72e316c` | 创作板新增可切换只读三栏（依据 / 当前镜 / 前后镜），生成时参考资料严格按 `provenance.run_id` 匹配；剧本原句/历史来源、空素材、历史只读、手工方案、草稿、校验阻断、方向键与邻镜原选镜逻辑、收起助手、390/320 单镜头+抽屉；`test_storyboard_relations.py` 1 passed；`final/31`–`36` |
+| 2 本机最近打开首页 | `83e34d3` | 新增 `/home`（`/` 仍为剧本页）；复用本机记录，逐项 GET 确认、失效/无权/身份变更/网络异常/方案失效分类、重试/移除、按编号打开与新建、存储禁用恢复；品牌/菜单/指令面板入口；`test_frameow_home.py` 1 passed；`final/40`–`42` |
+| 3 同步审片 | 见本轮提交 | 同镜头当前版本成功视频配对；0/1/多条降级与显式选择；两路就绪才播放、较长片为时钟、短片末帧、拖回同步、单路有声、加载失败禁用与提示；冲突/未知先重读核对；采用复用原 select；切镜/刷新/Esc/退出清理；`test_video_sync_browser.py` 1 passed（真实 1s/2s H.264/AAC）；`final/50`–`52` |
+
+阶段 0–2 回归：`test_api`、`test_frameow_recent`、`test_frameow_home`、writer/storyboard/editing 浏览器测试 8 passed；relations 浏览器 1 passed；`studio-ui` + `editing-ux` 26/26；storyboard 去脚本夹具 6/6；video/ark/semantic/storyboard/recent/home/relations 子集 15 passed；资料库 pgvector 用例 1 passed。
+
+同步审片实测：稳定播放段（约 70 个 rAF 样本）`currentTime` 偏差多次运行最大约 **12–23ms**、均值约 6–17ms（目标 ≤80ms）；拖回 0.45s、拖到 1.5s 持末帧、再拖回 0.3s 恢复；冲突 409 与网络中断均重读且不自动重试；先后采用 A/B 后服务端只保留一个当前选用。局限：未做长视频/弱网真实缓冲、未用静音测试片验证音轨提示、偏差按 `currentTime` 而非呈现帧测量；详见 `docs/devlog/2026-12-15-frameow-r3-phase3-01a268.md`。
+
+全量 `scripts.test_local`（含新增 4 个浏览器用例）：**570 passed / 5 skipped**（11 分 11 秒）；另资料库 pgvector 用例 1 passed、`studio-ui` + `editing-ux` 26/26、storyboard 去脚本夹具 6/6。环境与测试片说明见各阶段 devlog。
+
 其余页面与修复前截图不受影响。
 
 ## 5　风险与已知问题
