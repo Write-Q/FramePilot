@@ -255,6 +255,15 @@ node --test --experimental-test-isolation=none tests\editing-ux.test.cjs
 - `tests/test_video_sync_browser.py` 1 passed（约 35s）；`storyboard-video/media-ux` 等夹具 6/6；`test_ark_integration.py`（等待改为「已选用此视频」）、`test_video_playback.py`（单独与全量通过；一次合并子集出现选用前媒体加载时序失败，已如实记录）、`test_semantic_video_review_browser.py`、`test_storyboard_browser.py` 等通过。
 - 全量 `scripts.test_local`：**570 passed / 5 skipped**（12 分 10 秒）；资料库 pgvector 1 passed（12.75s）；`studio-ui` + `editing-ux` 26/26；R3 原探针 `test_extra.py` 18.51s 通过。默认测试未改动任何归档截图；归档截图更新/新增 50–54（53/54 为列表选用核对中/待核对态）。
 
+### 4.15 R3.1 并发收尾：两镜回读乱序（d219c05 复核）
+
+复核方确认重复选用问题已解决、UI 可冻结，同时发现并复现：两个镜头连续选用时，第一镜的整板 GET 比第二镜更晚返回，会把第二镜已选状态改回未选（服务端正确）。详见 `docs/devlog/2026-12-15-frameow-r3-review31-parallel-read-01a268.md`。
+
+- 根因：`syncReloadRuns` 用整份快照覆盖 `runs` 并清理该方案全部 `unverified`，且未与 `refresh()` 共享防过期序号。
+- 修正（仅 `app/static/storyboard-video.js`）：整板 GET 共享递增 `readClock` 与 `readFloor`；`shotReadClock` + `mergeRunsSnapshot` 按镜头合并快照，旧快照不覆盖较新镜头、不为已应用镜头以外清除待核对；`syncReloadRuns` 返回目标镜头 `clockBefore/readSeq/staleForTarget`，采用/只读刷新用 `snapshotViewFor` 选择「本次快照」或「当前最新合并状态」完成核对，既不卡 pending 也不用旧快照误报成功；常规 `refresh()` 起始设 floor、清空镜头时钟，之后更早的采用回读不写回列表。无 API/数据库/界面结构调整。
+- 验证：复核原 `test_parallel.py` + `parallel.cjs` **1 passed（12.33s）**：`after release 已选用此视频 已选用此视频 enabled false reads 2 posts 2`；手动刷新后仍两镜已选、posts 2。新增正式用例 `tests/test_video_parallel_browser.py` + `video-parallel-playback.cjs`（两镜各两候选 1–4s、真实 FastAPI/Edge）**1 passed（约 17–22s）**，覆盖：A 第一镜回读延迟→放行后第二镜保持；B 交换顺序→第一镜保持；A/B 均断言无 `busy`、不手动刷新、POST 只 2 次、列表＋两镜重开弹窗＋剪辑 `selected_clips` 按 run.id 一致、`timeline===null`；C 核对 503 只读恢复；D 手动刷新与在途回读重叠；E 外部改选后旧快照不得覆盖或误报成功。截图 `55-two-shots-selected.png`。
+- 回归：`test_video_sync_browser.py` 与并发用例复跑通过；去脚本夹具 6/6、`studio-ui` + `editing-ux` 26/26、R3 原探针 `test_extra.py` 15.68s 通过；全量 `scripts.test_local`（含新增并发用例）**571 passed / 5 skipped**（11 分 38 秒）；资料库 pgvector 1 passed（12.10s）；默认测试未改动归档截图，新增 `55-two-shots-selected.png`。
+
 其余页面与修复前截图不受影响。
 
 ## 5　风险与已知问题

@@ -9,6 +9,43 @@ window.StoryboardVideo = (() => {
   function adoptionFor(session){return session?adoptionEntry(session.loadedIdentity,session.shotKey):null;}
   let adoptionNotice=null;
   function setAdoptionNotice(identityValue,text,tone){adoptionNotice=text?{identity:identityValue,text,tone:tone||''}:null;}
+  // 整板读取防过期：每次 GET 领递增序号，按镜头合并；旧快照不覆盖较新镜头，也不解除无关镜头的待核对。
+  let readClock=0, readScope='', readFloor=0;
+  const shotReadClock=new Map();
+  function ensureReadScope(){
+    const scope=identity();
+    if(readScope!==scope){readScope=scope;readFloor=0;shotReadClock.clear();}
+  }
+  function mergeRunsSnapshot(snapshotRuns, seq){
+    ensureReadScope();
+    if(seq<readFloor)return new Set();
+    const byShot=new Map();
+    for(const run of snapshotRuns||[]){
+      if(!run||!run.id||!run.shot_key)continue;
+      const list=byShot.get(run.shot_key)||[];
+      if(!list.some(item=>item.id===run.id))list.push(run);
+      byShot.set(run.shot_key,list);
+    }
+    const applied=new Set();
+    for(const shotKey of byShot.keys())if(seq>=(shotReadClock.get(shotKey)||0))applied.add(shotKey);
+    if(applied.size){
+      const merged=[], emitted=new Set();
+      for(const run of runs){
+        if(applied.has(run.shot_key)){
+          if(!emitted.has(run.shot_key)){merged.push(...(byShot.get(run.shot_key)||[]));emitted.add(run.shot_key);}
+        }else merged.push(run);
+      }
+      for(const [shotKey,list] of byShot)if(applied.has(shotKey)&&!emitted.has(shotKey))merged.push(...list);
+      runs=merged;
+      for(const shotKey of applied)shotReadClock.set(shotKey,seq);
+      loadedFor=identity();
+    }
+    return applied;
+  }
+  function snapshotViewFor(result){
+    // 快照若已被同镜头更新的读取取代，则用当前合并后的状态完成核对，避免误报旧结果。
+    return result.staleForTarget?runs:result.snapshot;
+  }
   const pendingActions=new Map();
   const identity=()=>current?`${project?.id}:${current.id}:${current.version}`:'';
   const labels={queued:'等待生成服务处理',submitting:'正在提交生成请求',submitted:'已提交，等待结果',running:'正在生成',polling:'正在查询结果',succeeded:'已生成',failed:'生成失败',unknown:'结果未知',cancelled:'已取消'};
@@ -300,7 +337,9 @@ window.StoryboardVideo = (() => {
   async function refresh() {
     closeSync('refresh');
     adoptionNotice=null;
-    const ticket=++generation, requested=identity();
+    ensureReadScope();
+    const ticket=++generation, requested=identity(), readSeq=++readClock;
+    readFloor=readSeq; shotReadClock.clear();
     loadedFor='';historyFailureFor=null;runs=[];$('video-runs').replaceChildren();
     $('video-service-status').textContent='正在读取视频服务状态…';
     $('video-runs-status').textContent=current?'正在读取视频任务记录…':'载入分镜后可查看视频记录。';
@@ -315,9 +354,9 @@ window.StoryboardVideo = (() => {
     }
     if(history.status==='rejected'){historyFailureFor=requested;$('video-runs-status').textContent='无法读取视频任务记录：'+history.reason.message;}
     else if(history.value){
+      const appliedShots=mergeRunsSnapshot(history.value.runs||[],readSeq);
+      for(const [key,entry] of [...syncAdoptions])if(key.startsWith(requested+'|')&&entry.state==='unverified'&&appliedShots.has(key.slice(requested.length+1)))syncAdoptions.delete(key);
       loadedFor=requested;
-      runs=history.value.runs||[];
-      for(const [key,entry] of [...syncAdoptions])if(key.startsWith(requested+'|')&&entry.state==='unverified')syncAdoptions.delete(key);
       const pending=readMemory(pendingKey());if(pending&&runs.some(r=>r.idempotency_key===pending.idempotency_key)){
         memory(pendingKey(),null);$('video-cost-confirm').checked=false;
       }
@@ -653,15 +692,21 @@ window.StoryboardVideo = (() => {
     }
     syncUpdate();
   }
-  async function syncReloadRuns(loadedIdentity){
+  async function syncReloadRuns(loadedIdentity,targetShotKey=null){
+    ensureReadScope();
+    const readSeq=++readClock;
     const value=await api(boardUrl()+'/video-runs?version='+current.version);
     if(loadedIdentity!==identity())return null;
-    loadedFor=loadedIdentity;
-    runs=value.runs||[];
-    for(const [key,entry] of [...syncAdoptions])if(key.startsWith(loadedIdentity+'|')&&entry.state==='unverified')syncAdoptions.delete(key);
-    showRuns(runs);
-    availability();
-    return runs;
+    ensureReadScope();
+    const snapshot=value.runs||[];
+    const clockBefore=targetShotKey?(shotReadClock.get(targetShotKey)||0):0;
+    const appliedShots=mergeRunsSnapshot(snapshot,readSeq);
+    if(appliedShots.size){
+      for(const [key,entry] of [...syncAdoptions])if(key.startsWith(loadedIdentity+'|')&&entry.state==='unverified'&&appliedShots.has(key.slice(loadedIdentity.length+1)))syncAdoptions.delete(key);
+      showRuns(runs);
+      availability();
+    }
+    return {snapshot,readSeq,clockBefore,appliedShots,staleForTarget:!!targetShotKey&&clockBefore>readSeq};
   }
   // 同步审片弹窗与下方常规视频列表共用同一选用入口与待确认状态。
   async function adoptRun({run,shotKey,loadedIdentity,side=null,source='list',session=null}){
@@ -678,16 +723,18 @@ window.StoryboardVideo = (() => {
     const activeNow=()=>syncSession&&syncSession.loadedIdentity===loadedIdentity&&syncSession.shotKey===shotKey?syncSession:null;
     // 上下文已切走：不把旧响应写进当前页面，先标记待核对；返回原上下文刷新时清理。
     if(loadedIdentity!==identity()){entry.state='unverified';entry.failure=!!failure;const active=activeNow();if(active)active.adoptBusy=null;availability();return;}
-    let fresh=null;
-    try{fresh=await syncReloadRuns(loadedIdentity);}
-    catch(error){fresh=null;}
+    let result=null;
+    try{result=await syncReloadRuns(loadedIdentity,shotKey);}
+    catch(error){result=null;}
     if(loadedIdentity!==identity()){entry.state='unverified';entry.failure=!!failure;const active=activeNow();if(active)active.adoptBusy=null;availability();return;}
     const active=activeNow();
-    if(fresh){
+    if(result){
       syncAdoptions.delete(key);
-      const after=fresh.find(item=>item.id===run.id);
+      // 若这次回读比已应用的同镜头快照更旧，则用当前最新状态完成核对；旧快照只用于它确实是最新数据的镜头。
+      const posted=snapshotViewFor(result);
+      const after=posted.find(item=>item.id===run.id);
       if(active){
-        for(const sideKey of ['a','b']){const match=fresh.find(r=>r.id===active.pair[sideKey].id);if(match)active.pair[sideKey]=match;}
+        for(const sideKey of ['a','b']){const match=posted.find(r=>r.id===active.pair[sideKey].id);if(match)active.pair[sideKey]=match;}
         active.adoptBusy=null;
         if(after?.selected){active.msg=side?`已采用候选 ${SYNC_SIDE[side]}；已重新读取服务端记录确认。`:'已采用该视频；已重新读取服务端记录确认。';active.msgTone='ok';}
         else if(failure){active.msg=(failure.status===409?'选用冲突：':'请求结果未确认：')+'服务端记录显示当前尚未采用该候选；已重新读取记录，请核对后再决定，不要盲目重试。';active.msgTone='warn';}
@@ -719,13 +766,14 @@ window.StoryboardVideo = (() => {
     const s=syncSession; if(!s||s.refreshing)return;
     const loadedIdentity=s.loadedIdentity, shotKey=s.shotKey;
     s.refreshing=true; s.msg='正在只读刷新视频记录并核对…'; s.msgTone=''; syncUpdate();
-    let fresh=null, failure=null;
-    try{fresh=await syncReloadRuns(loadedIdentity);}catch(error){failure=error;}
+    let result=null, failure=null;
+    try{result=await syncReloadRuns(loadedIdentity,shotKey);}catch(error){failure=error;}
     const active=syncSession&&syncSession.loadedIdentity===loadedIdentity&&syncSession.shotKey===shotKey?syncSession:null;
     if(!active)return;
     active.refreshing=false;
-    if(fresh){
-      for(const sideKey of ['a','b']){const match=fresh.find(r=>r.id===active.pair[sideKey].id);if(match)active.pair[sideKey]=match;}
+    if(result){
+      const posted=snapshotViewFor(result);
+      for(const sideKey of ['a','b']){const match=posted.find(r=>r.id===active.pair[sideKey].id);if(match)active.pair[sideKey]=match;}
       active.msg='已只读重新读取服务端记录并核对。'; active.msgTone='ok';
       setAdoptionNotice(loadedIdentity,'已只读刷新视频记录并核对。','ok');
     }else{
