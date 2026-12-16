@@ -4,7 +4,7 @@
 
 [中文](README.md) · [Changes](CHANGELOG.md) · [License](LICENSE) · [Dependencies](docs/dependency-licenses.md) · [Notices](NOTICE) · [Brand](TRADEMARK.md)
 
-Trace a detail from a source document into a storyboard, compare two takes and select a clip for editing. Frameow runs locally for one user. The repository retains its original name, FramePilot.
+Trace a detail from a source document into a storyboard, compare two takes and select a clip for editing. Frameow runs locally for one user. The repository and product both use the name Frameow.
 
 - **Research** with BM25 and vector search. Inspect the source text and choose which excerpts to include.
 - **Storyboard** with a snapshot of the selected evidence. Review adjacent shots and approve the draft.

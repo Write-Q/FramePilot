@@ -7,7 +7,7 @@
 
 ---
 
-帧喵是一个本机单用户 AI 视频创作工作台。**DataAgent** 负责资料检索、问答和原文定位，**VideoAgent** 把确认过的剧本与资料带进分镜、视频任务和剪辑。项目沿用仓库名 FramePilot。
+帧喵是一个本机单用户 AI 视频创作工作台。**DataAgent** 负责资料检索、问答和原文定位，**VideoAgent** 把确认过的剧本与资料带进分镜、视频任务和剪辑。仓库与产品名称统一为 Frameow。
 
 ## 跟着一个镜头走
 
@@ -34,8 +34,8 @@
 当前提供源码。准备 Git、Python 3.12 和已启动的 Docker Desktop。在 PowerShell 中获取项目并启动独立的 PostgreSQL + pgvector 环境。已有仓库可从第三行开始。
 
 ```powershell
-git clone https://github.com/Write-Q/FramePilot.git
-cd FramePilot
+git clone https://github.com/Write-Q/Frameow.git
+cd Frameow
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
 .\.venv\Scripts\python.exe -m scripts.start_data

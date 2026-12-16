@@ -6,4 +6,4 @@
 
 验证：2026-10-08完整隔离PostgreSQL回归79项通过，1条第三方弃用提示；Node展示测试6项通过；git diff检查通过；暂存凭据模式扫描无命中。模型测试使用替身，本次没有调用真实DeepSeek或生图。
 
-目标：Write-Q/FramePilot的main分支，普通推送，不强制覆盖。推送成功与提交编号以Git返回及远程HEAD核验为准。
+目标：Write-Q/Frameow的main分支，普通推送，不强制覆盖。推送成功与提交编号以Git返回及远程HEAD核验为准。

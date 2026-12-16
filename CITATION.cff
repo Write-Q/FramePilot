@@ -4,7 +4,7 @@ title: "Frameow (帧知喵见)"
 type: software
 authors:
   - name: "Write-Q"
-repository-code: "https://github.com/Write-Q/FramePilot"
+repository-code: "https://github.com/Write-Q/Frameow"
 license: AGPL-3.0-only
 keywords:
   - storyboard
