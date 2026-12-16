@@ -2,7 +2,7 @@
 
 # Frameow · AI video workspace
 
-[中文](README.md) · [Changes](CHANGELOG.md) · [License](LICENSE) · [Dependencies](docs/dependency-licenses.md) · [Notices](NOTICE) · [Brand](TRADEMARK.md)
+[中文](README.md) · [Complete product technical design](docs/frameow-complete-technical-design.md) · [Changes](CHANGELOG.md) · [License](LICENSE) · [Dependencies](docs/dependency-licenses.md) · [Notices](NOTICE) · [Brand](TRADEMARK.md)
 
 Trace a detail from a source document into a storyboard, compare two takes and select a clip for editing. Frameow runs locally for one user. The repository and product both use the name Frameow.
 

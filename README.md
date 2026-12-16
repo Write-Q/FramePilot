@@ -3,7 +3,7 @@
 <h1 align="center">帧知喵见 · Frameow</h1>
 <p align="center"><strong>让每一帧创作，都有据可循。</strong></p>
 <p align="center">查回一句原文，把它带进分镜，再并排挑出最合适的镜头。</p>
-<p align="center"><a href="#快速上手">快速上手</a>　·　<a href="docs/data-video-v1.md">创作指南</a>　·　<a href="docs/architecture.md">架构</a>　·　<a href="CHANGELOG.md">更新日志</a>　·　<a href="README_EN.md">English</a>　·　<a href="LICENSE">AGPL-3.0-only</a></p>
+<p align="center"><a href="#快速上手">快速上手</a>　·　<a href="docs/data-video-v1.md">创作指南</a>　·　<a href="docs/architecture.md">架构</a>　·　<a href="docs/frameow-complete-technical-design.md">完整产品技术文档</a>　·　<a href="CHANGELOG.md">更新日志</a>　·　<a href="README_EN.md">English</a>　·　<a href="LICENSE">AGPL-3.0-only</a></p>
 
 ---
 
