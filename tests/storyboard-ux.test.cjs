@@ -4,6 +4,64 @@ const {chromium} = require('playwright');
 const fs = require('node:fs');
 const base = process.env.FRAMEPILOT_UI_URL;
 
+test('编剧偏好随分镜生成，审核复用生成时原文，换项目清空', async () => {
+  const browser=await chromium.launch({headless:true,...(process.env.FRAMEPILOT_CHROME?{executablePath:process.env.FRAMEPILOT_CHROME}:{})});
+  const page=await browser.newPage({viewport:{width:1440,height:1000}});
+  page.setDefaultTimeout(12000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const post=async(url,data)=>{
+    const response=await page.request.post(base+url,{data});
+    assert.ok(response.ok(),await response.text());
+    return response.json();
+  };
+  async function project(knowledge){
+    const p=await post('/api/projects',{story:'小禾把唯一的钥匙交给阿林。小禾随后用这把钥匙打开门。',knowledge});
+    await post('/api/projects/'+p.id+'/resume',{action:'confirm',version:1,interrupt_id:p.interrupt.id});
+    return p.id;
+  }
+  try {
+    const lib=await post('/api/knowledge/libraries',{name:'道具手册'});
+    const docs='/api/knowledge/libraries/'+lib.id+'/sources';
+    await post(docs,{title:'颜色',body:'钥匙是古铜色。'});
+    const a=await project({library_ids:[lib.id],checks:'核对钥匙颜色'}), b=await project();
+    const cfg={name:'分镜资料测试',purpose:'text',adapter:'openai_chat',base_url:'https://example.test/v1',model:'fake',api_key_env:''};
+    await post('/api/production/model-profiles',cfg);
+    await post('/api/production/model-profiles',{...cfg,name:'资料审核测试',purpose:'review'});
+    await page.goto(base+'/storyboard?project='+a);
+    await page.waitForLoadState('networkidle');
+    const tools=page.getByText('项目、生成设置与运行记录',{exact:true});
+    await tools.click();
+    const mode=page.locator('#knowledge-mode');
+    assert.equal(await mode.inputValue(),'writer');
+    assert.match(await page.locator('#knowledge-scope').innerText(),/道具手册.*核对钥匙颜色/);
+    await mode.selectOption('manual');
+    assert.doesNotMatch(await page.locator('#knowledge-scope').innerText(),/道具手册/);
+    await mode.selectOption('writer');
+    await page.locator('#target-shots').fill('1');
+    await page.locator('#generate').click();
+    await page.locator('.shot-card').waitFor();
+    assert.match(await page.locator('#runs').textContent(),/自动 · 道具手册.*古铜色/);
+    await post(docs,{title:'颜色',body:'钥匙是银色。'});
+    await page.getByRole('button',{name:'文字审核',exact:true}).click();
+    assert.equal(await page.locator('#review-knowledge').isChecked(),true);
+    await page.locator('#start-review').click();
+    await page.locator('#model-review-status').filter({hasText:'对应当前已保存版本'}).waitFor();
+    await page.getByText('审核历史与来源',{exact:true}).click();
+    await page.locator('#model-review-runs summary').filter({hasText:'使用的创作依据'}).click();
+    const history=await page.locator('#model-review-runs').innerText();
+    assert.match(history,/古铜色/);
+    assert.doesNotMatch(history,/银色/);
+    if(!await mode.isVisible())await tools.click();
+    await page.locator('#project-id').fill(b);
+    await page.locator('#project-form button').click();
+    await page.waitForFunction(()=>!document.body.classList.contains('busy')&&document.querySelector('#knowledge-mode').value==='manual');
+    assert.equal(await page.locator('#knowledge-mode option[value=writer]').isDisabled(),true);
+    assert.doesNotMatch(await page.locator('#knowledge-scope').textContent(),/道具手册/);
+    assert.deepEqual(errors,[]);
+  } finally { await browser.close(); }
+});
+
 test('分镜生成、编辑、排序、版本、确认与移动端', async () => {
   const browser = await chromium.launch({headless:true, ...(process.env.FRAMEPILOT_CHROME ? {executablePath:process.env.FRAMEPILOT_CHROME} : {})});
   const page = await browser.newPage({viewport:{width:1440,height:1000}});

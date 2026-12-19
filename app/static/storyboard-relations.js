@@ -406,7 +406,8 @@
   function appendEvidenceItems(container, items) {
     for (const item of items) {
       const row = node('article', undefined, 'relation-ref-item');
-      row.append(node('p', `${item.title || '资料'} · v${item.version ?? '?'} · 片段 ${item.ordinal ?? '?'}`, 'relation-ref-title'));
+      const label=item.origin==='automatic'?'自动 · '+item.source+' / ':item.origin==='manual'?'手选 · ':'';
+      row.append(node('p', label+`${item.title || '资料'} · v${item.version ?? '?'} · 片段 ${item.ordinal ?? '?'}`, 'relation-ref-title'));
       if (item.quote) row.append(node('blockquote', item.quote, 'relation-ref-quote'));
       container.append(row);
     }

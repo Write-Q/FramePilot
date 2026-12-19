@@ -47,7 +47,7 @@ window.FramePilotEvidence=(()=>{
         const valid=new Set(rows.filter(r=>r.current).map(id));
         for(const key of selected.keys())if(!valid.has(key))selected.delete(key);
         list.replaceChildren();
-        status.textContent=!rows.length?'先在项目资料中把原文加入创作依据。':
+        status.textContent=!rows.length?(board?'暂无手选依据。自动检索不需要提前收藏。':'先在项目资料中把原文加入创作依据。'):
           board?'勾选后随分镜生成发送原文给分镜模型，最多 5 段、共 3000 字。':
           editor?'插入后可先编辑，再决定是否提交给编剧模型。':'此剧本当前不可修订，可在分镜规划时选用。';
         for(const row of rows){
@@ -97,11 +97,27 @@ window.FramePilotEvidence=(()=>{
     if(active?.projectId!==projectId)return [];
     return [...active.selected.values()].map(({version_id,ordinal})=>({version_id,ordinal}));
   }
-  function history(box,rows){
+  function history(box,rows,knowledge){
+    if(knowledge){
+      const info=el('details','');
+      const status=knowledge.status==='preferences_only'?'仅偏好':knowledge.status==='manual_budget_full'?'手选已占满预算':
+        '自动带入 '+knowledge.automatic_count+' 段';
+      info.append(el('summary','本次资料 · 手选 '+knowledge.manual_count+' 段 · '+status));
+      if(knowledge.query)info.append(el('p','检索词 · '+knowledge.query));
+      for(const item of knowledge.sources)info.append(el('p',item.name+' · '+item.candidates+' 条候选，'+item.lexical+' 条有关键词支持'));
+      const {priority,style,checks}=knowledge.preferences;
+      if(priority||style||checks)info.append(el('p','重点 '+(priority||'—')+' / 拍摄 '+(style||'—')+' / 核对 '+(checks||'—')));
+      info.append(el('p','参考原文随请求保存，不能证明模型已采用。'));
+      box.append(info);
+    }
     if(!rows?.length)return;
     const details=el('details','');
     details.append(el('summary','使用的创作依据 · '+rows.length+' 段'));
-    for(const row of rows)details.append(el('strong',caption(row)),el('p',row.quote));
+    for(const row of rows){
+      const source=row.origin==='automatic'?'自动 · '+row.source+' / ':row.origin==='manual'?'手选 · ':'';
+      const position=Number.isInteger(row.begin_at)&&Number.isInteger(row.end_at)?' · 第 '+(row.begin_at+1)+'–'+row.end_at+' 字':'';
+      details.append(el('strong',source+caption(row)+position),el('p',row.quote));
+    }
     box.append(details);
   }
   return {mount,selection,history};

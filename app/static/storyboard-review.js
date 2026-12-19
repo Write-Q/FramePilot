@@ -9,6 +9,17 @@ window.StoryboardReview = (() => {
 
   function availability() {
     const pending=current&&readMemory(pendingKey());
+    const origin=current?.provenance;
+    const reuse=$('review-knowledge');
+    $('review-knowledge-panel').hidden=!origin?.knowledge;
+    if(reuse.dataset.run!==(origin?.run_id||'')){
+      reuse.dataset.run=origin?.run_id||'';
+      reuse.checked=!!origin?.knowledge;
+    }
+    if(pending)reuse.checked=!!pending.use_generation_knowledge;
+    reuse.disabled=working||!!pending||!origin?.knowledge;
+    $('review-knowledge-note').textContent=origin?.knowledge?
+      '勾选后向文字审核模型发送原方案的 '+(origin.project_evidence?.length||0)+' 段原文和偏好。不会重新检索，资料可能已更新。':'';
     $('review-profile').disabled=working||!!pending;
     $('start-review').disabled=working||readonly()||dirty||!loaded||!$('review-profile').value||runs.some(r=>r.status==='running');
     $('start-review').textContent=pending?'恢复上次审核请求':'审核当前文字分镜';
@@ -77,6 +88,7 @@ window.StoryboardReview = (() => {
           const button=node('button','标记中断（不取消外部请求）','secondary');button.type='button';
           button.onclick=()=>busy(async()=>{await api(endpoint()+'/'+run.id+'/abandon',{});memory(pendingKey(),null);await refresh();});article.append(button);
         }
+        if(run.manifest?.knowledge)window.FramePilotEvidence?.history(article,run.manifest.project_evidence,run.manifest.knowledge);
         const detail=node('details');detail.append(node('summary','固定版本、规则与来源'),node('pre',JSON.stringify({source_version_id:run.source_version_id,storyboard_version_id:run.storyboard_version_id,profile_id:run.profile_id,profile_version:run.profile_version,manifest:run.manifest},null,2)));article.append(detail);
         $('model-review-runs').append(article);
       }
@@ -96,7 +108,8 @@ window.StoryboardReview = (() => {
     if(dirty||readonly())throw new Error('请先保存当前分镜，再发起审核。');
     const url=endpoint(),key=pendingKey();
     const [profile_id,version]=$('review-profile').value.split(':');
-    const request=readMemory(key)||{expected_version:current.version,profile:{profile_id,version:Number(version)},idempotency_key:crypto.randomUUID().replaceAll('-',''),reasoning_effort:$('review-effort').value||'default'};
+    const reuse=current.provenance?.knowledge&&$('review-knowledge').checked;
+    const request=readMemory(key)||{...(reuse?{use_generation_knowledge:true}:{}),expected_version:current.version,profile:{profile_id,version:Number(version)},idempotency_key:crypto.randomUUID().replaceAll('-',''),reasoning_effort:$('review-effort').value||'default'};
     memory(key,request);$('model-review-status').textContent='正在单独审核已保存的文字分镜，请勿重复提交。';
     let result;
     try{result=await api(url,request);}catch(e){if([400,404,409,422].includes(e.status))memory(key,null);throw e;}

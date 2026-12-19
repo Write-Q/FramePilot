@@ -22,6 +22,26 @@ async function api(url, body) {
   if(!response.ok){const e=new Error(Presentation.validation(data.detail));e.status=response.status;throw e;}
   return data;
 }
+function describeKnowledge() {
+  const mode=$('knowledge-mode').value;
+  const prefs=project?.state.writer_knowledge;
+  const note=$('knowledge-scope');
+  if(mode==='manual'||!project){
+    note.textContent='只发送手动勾选的原文，可留空。';
+    return;
+  }
+  let range='本项目私有资料 · 关键词';
+  if(mode==='writer'&&prefs){
+    const last=project.state.writer_history?.at(-1);
+    const names=(last?.sources||[]).map(item=>item.name);
+    const preferences=[['priority','优先查'],['style','拍摄'],['checks','核对']]
+      .filter(([key])=>prefs[key]).map(([key,label])=>label+' · '+prefs[key]);
+    range=[names.length?names.join('、')+' · '+(prefs.mode==='hybrid'?'混合检索':'关键词'):'仅偏好，不检索',
+      ...preferences].join(' / ');
+  }
+  note.textContent=range+'。手选优先，合计最多 5 段、3000 字。参考原文和适用偏好将发给分镜模型。';
+}
+$('knowledge-mode').onchange=describeKnowledge;
 function availability() {
   const editingLink = $('editing-link');
   if(editingLink) {
@@ -29,6 +49,9 @@ function availability() {
     if(current) editingLink.href = '/editing?project=' + encodeURIComponent(project.id) + '&board=' + encodeURIComponent(current.id);
   }
   const pending=project&&readMemory(pendingScope());
+  if(pending)$('knowledge-mode').value=pending.knowledge_mode||'manual';
+  $('knowledge-mode').disabled=!project||working||!!pending;
+  describeKnowledge();
   const evidencePanel=$('evidence-panel');
   if(evidencePanel)evidencePanel.hidden=!!pending;
   $('generate').disabled=working || !project || project.state.status!=='confirmed' || project.state.mode==='direct' || project.state.reviewed_version!==project.state.version || !$('profile').value;
@@ -81,6 +104,9 @@ async function loadProject(id) {
   const switching=!!project;
   const value=await api('/api/projects/'+encodeURIComponent(id));
   project=value; current=null; draft=null; dirty=false;
+  const useWriter=!!value.state.writer_knowledge;
+  $('knowledge-mode').querySelector('option[value="writer"]').disabled=!useWriter;
+  $('knowledge-mode').value=useWriter?'writer':'manual';
   window.FramePilotEvidence?.mount($('instructions'),value.id,'board');
   $('project-id').value=id; remember('framepilot:last-project',id);
   const url=new URL(location.href); url.searchParams.set('project',id); if(switching){url.searchParams.delete('board');url.searchParams.delete('thread');} history.replaceState(null,'',url);
@@ -229,7 +255,7 @@ async function refreshRuns() {
     if(run.status==='running') {
       const button=node('button','标记中断（不取消外部请求）','secondary');button.type='button';button.onclick=()=>busy(async()=>{await api(base()+'/storyboard-runs/'+run.id+'/abandon',{});memory(pendingScope(),null);await refreshRuns();notice('已标记中断。旧请求即使返回也不会采用；如需重发，请先核对外部服务。');});box.append(button);
     }
-    window.FramePilotEvidence?.history(box,run.manifest.project_evidence);
+    window.FramePilotEvidence?.history(box,run.manifest.project_evidence,run.manifest.knowledge);
     $('runs').append(box);
   }
   return runs;
@@ -251,13 +277,18 @@ $('generate-form').onsubmit=e=>{e.preventDefault();busy(async()=>{
     payload={...payload,idempotency_key:crypto.randomUUID().replaceAll('-','')};
     const refs=window.FramePilotEvidence?.selection(project.id);
     if(refs?.length)payload.data_refs=refs;
+    if($('knowledge-mode').value!=='manual')payload.knowledge_mode=$('knowledge-mode').value;
   }
-  memory(pendingScope(),payload); notice('正在规划分镜，请勿重复提交。关闭页面不会取消已发出的模型请求。');
+  memory(pendingScope(),payload); notice((payload.knowledge_mode?'正在核对资料范围。':'')+'正在规划分镜，请勿重复提交。关闭页面不会取消已发出的模型请求。');
   let result;
   try{result=await api(base()+'/storyboard-runs',payload);}catch(e){if([400,404,409,422].includes(e.status))memory(pendingScope(),null);throw e;}
   if(result.status!=='running')memory(pendingScope(),null);
   await refreshRuns();
-  if(result.status==='succeeded') { memory(scope(),null);dirty=false;await refreshBoards();await openBoard(result.board.id);notice('分镜草案已保存。请逐镜核对、修改，再确认采用。'); }
+  if(result.status==='succeeded') {
+    memory(scope(),null);dirty=false;await refreshBoards();await openBoard(result.board.id);
+    const knowledge=result.manifest?.knowledge;
+    const summary=knowledge?'手选 '+knowledge.manual_count+' 段，自动带入 '+knowledge.automatic_count+' 段。':'';
+    notice('分镜草案已保存。'+summary+'请逐镜核对、修改，再确认采用。'); }
   else if(result.status==='running')notice('该请求仍在执行，稍后刷新运行记录。');
   else error(result.error||'本次生成未完成，未创建分镜。');
 });};

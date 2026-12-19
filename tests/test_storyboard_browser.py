@@ -11,6 +11,7 @@ import pytest
 import uvicorn
 
 from app.main import create_app
+from app.data_embedding import DataSettings
 from tests.test_story import FakeModel
 from tests.test_storyboard_generation import Planner
 from tests.test_storyboard_reviews import Reviewer
@@ -20,7 +21,8 @@ def test_storyboard_workbench_browser(database_url):
     node = shutil.which('node')
     if not node or subprocess.run([node, '-e', "require.resolve('playwright')"], capture_output=True).returncode:
         pytest.skip('需要 Node.js 和已安装的 Playwright')
-    app = create_app(database_url=database_url, provider=FakeModel(), storyboard_provider=Planner(), review_provider=Reviewer())
+    app = create_app(database_url=database_url, provider=FakeModel(), storyboard_provider=Planner(),
+                     review_provider=Reviewer(), data_settings=DataSettings(model='hash'))
     listener = socket.socket()
     listener.bind(('127.0.0.1', 0))
     port = listener.getsockname()[1]
