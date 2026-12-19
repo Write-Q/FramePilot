@@ -10,6 +10,7 @@ import time
 import pytest
 import uvicorn
 
+from app.data_embedding import DataSettings
 from app.main import create_app
 from tests.test_story import FakeModel, issue
 
@@ -21,7 +22,7 @@ def test_writer_editor_browser(database_url):
     available = subprocess.run([node, '-e', "require.resolve('playwright')"], capture_output=True)
     if available.returncode:
         pytest.skip('浏览器回归需要 playwright 包，可通过 NODE_PATH 指定已安装目录')
-    app = create_app(database_url=database_url, provider=FakeModel([[issue(needs_user=True)]]))
+    app = create_app(database_url=database_url, data_settings=DataSettings(model='hash'), provider=FakeModel([[issue(needs_user=True)]]))
     listener = socket.socket()
     listener.bind(('127.0.0.1', 0))
     port = listener.getsockname()[1]

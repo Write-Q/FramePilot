@@ -1,5 +1,7 @@
 const $ = id => document.getElementById(id);
 let project = null;
+const initialKnowledge = WriterKnowledge.mount($('knowledge-start'));
+let currentKnowledge;
 // 标签页内保存未提交意见；按项目、版本与暂停点隔离，不能当成正式业务记录。
 const editorMemory = new Map();
 function editorScope(value){return `${value.state.version}:${value.interrupt?.id||''}`;}
@@ -54,6 +56,11 @@ async function render(value,{discardDraft=false}={}){
  clearActionMessage();
  const previousProject=project?.id;
  if(project?.id!==value.id)activeFacet='theme';project=value;const s=value.state;
+ const knowledgeScope=JSON.stringify([value.id,editorScope(value),s.status]);
+ if(discardDraft||currentKnowledge?.scope!==knowledgeScope){
+   currentKnowledge=WriterKnowledge.mount($('writer-knowledge'),value);
+   currentKnowledge.scope=knowledgeScope;
+ }
  $('output').hidden=false;$('project-id').value=value.id;try{localStorage.setItem('framepilot:last-project',value.id);}catch{}
  let dataLink=$('data-link');
  if(!dataLink){
@@ -115,7 +122,11 @@ function renderDirections(state){
 function selectedDecisions(){
  return [...document.querySelectorAll('.issue-choice')].filter(select=>select.value).map(select=>({issue_id:select.closest('.issue').dataset.issueId,choice:select.value,text:select.closest('.issue').querySelector('.issue-replacement').value.trim()}));
 }
-$('create-form').addEventListener('submit',e=>{e.preventDefault();busy(async()=>{await render(await streamApi('/api/projects/stream',{story:$('story').value,mode:$('mode').value,constraints:$('constraints').value}));});});
+$('create-form').addEventListener('submit',e=>{e.preventDefault();busy(async()=>{const mode=$('mode').value;
+ const result=await streamApi('/api/projects/stream',{story:$('story').value,mode,constraints:$('constraints').value,
+   ...(mode==='direct'?{}:initialKnowledge.request())});
+ initialKnowledge.reset();
+ await render(result);});});
 $('load-form').addEventListener('submit',e=>{e.preventDefault();$('live').hidden=true;busy(async()=>render(await api('/api/projects/'+encodeURIComponent($('project-id').value.trim()))));});
 $('retry').onclick=()=>busy(async()=>render(await streamApi(`/api/projects/${project.id}/retry/stream`,{})));
 $('refresh').onclick=()=>busy(async()=>render(await api('/api/projects/'+project.id)));
@@ -130,7 +141,7 @@ async function resume(action){
  if(decisions.some(d=>['replace','keep'].includes(d.choice)&&!d.text)){showActionMessage('请填写替代方案或保留理由。',action);return;}
  if(action==='clarify'&&decisions.some(d=>d.choice!=='keep')){showActionMessage('仅澄清不能采用修改建议，请改用“按所选方案修改并审核”。',action);return;}
  if(action==='confirm'&&(selectedDecisions().length||$('feedback').value.trim())){showActionMessage('还有未提交的修改或澄清，请先提交，或清空后确认当前版本。',action);return;}
- await busy(async()=>{const result=await streamApi(`/api/projects/${project.id}/resume/stream`,{version:project.state.version,interrupt_id:project.interrupt.id,action,feedback,decisions,direction_id,accepted_issue_ids:[...document.querySelectorAll('[name="accept-issue"]:checked')].map(n=>n.value)});await render(result,{discardDraft:!['failed','budget_exhausted'].includes(result.state.status)});});
+ await busy(async()=>{const result=await streamApi(`/api/projects/${project.id}/resume/stream`,{version:project.state.version,interrupt_id:project.interrupt.id,action,feedback,decisions,direction_id,...(action==='confirm'?{}:currentKnowledge.request()),accepted_issue_ids:[...document.querySelectorAll('[name="accept-issue"]:checked')].map(n=>n.value)});await render(result,{discardDraft:!['failed','budget_exhausted'].includes(result.state.status)});});
 }
 $('revise').onclick=()=>resume('revise');$('confirm').onclick=()=>resume('confirm');
 $('clarify').onclick=()=>resume('clarify');$('choose-direction').onclick=()=>resume('choose');
@@ -238,7 +249,8 @@ function appendRelated(box,issue){
 
 function updateEntryLabel(){
  const mode=$('mode').value;
- document.querySelector('#create-form button').textContent=mode==='direct'?'保留原稿并准备导出':mode==='free'?'开始自由编剧':'理解故事并协作创作';
+ $('knowledge-start').hidden=mode==='direct';
+ document.querySelector('#create-form button[type="submit"]').textContent=mode==='direct'?'保留原稿并准备导出':mode==='free'?'开始自由编剧':'理解故事并协作创作';
 }
 $('mode').addEventListener('change',updateEntryLabel);updateEntryLabel();
 
@@ -250,13 +262,14 @@ function showError(message){
  }
  $('error-explanation').textContent=explanation;$('error-detail').textContent=raw;
  $('error-next').textContent='可先载入或刷新项目查看已保存版本。若出现“重试失败步骤”按钮，可在剩余额度内重试；重试会消耗模型调用。';
+ if(raw.includes('编剧资料读取失败'))$('error-next').textContent='检查所选库、索引或检索方式后重新提交。本次未消耗编剧调用次数。';
  $('error-panel').hidden=false;
  requestAnimationFrame(()=>{$('error-panel').scrollIntoView({block:'start',behavior:'instant'});$('error-panel').focus({preventScroll:true});});
 }
 
 // A small bridge keeps the existing writer controls and saved/draft rules authoritative.
 window.FramePilotWorkspace = {
- getContext(){const unsaved=!!project&&!!($('feedback').value.trim()||$('direction-feedback').value.trim()||document.querySelector('[name="direction"]:checked')||selectedDecisions().length);
+ getContext(){const unsaved=!!project&&!!(currentKnowledge?.dirty()||$('feedback').value.trim()||$('direction-feedback').value.trim()||document.querySelector('[name="direction"]:checked')||selectedDecisions().length);
   const mode={collaborative:'协作创作',free:'自由编剧',direct:'原稿直接制作',faithful:'旧版模式'}[project?.state?.mode]||'创作讨论';
   const rawTitle=String(project?.state?.card?.plot?.text||'').replace(/\s+/g,' ').trim();
   const title=(/^(未说明|尚未确定|未知|暂无)?$/.test(rawTitle)?String(project?.state?.draft||project?.state?.original_story||'').replace(/\s+/g,' ').trim():rawTitle).slice(0,26)||'故事项目';

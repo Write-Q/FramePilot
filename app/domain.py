@@ -1,11 +1,30 @@
 """业务数据约定：模型输出与接口输入都必须通过这些检查。"""
 from typing import Literal, TypedDict
+from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # 业务模型的公共基类：拒绝多余字段并裁剪字符串首尾空白；未开启 strict=True。
 class StrictModel(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+
+
+class WriterKnowledge(StrictModel):
+    """Explicit per-project scope. Preferences never count as cited facts."""
+    library_ids: list[UUID] = Field(default_factory=list, max_length=3)
+    include_project: bool = False
+    mode: Literal['bm25', 'hybrid'] = 'bm25'
+    priority: str = Field(default='', max_length=150)
+    style: str = Field(default='', max_length=300)
+    checks: str = Field(default='', max_length=300)
+
+    @model_validator(mode='after')
+    def validate_selection(self):
+        if len(set(self.library_ids)) != len(self.library_ids):
+            raise ValueError('知识库不可重复选择')
+        if any('\x00' in s for s in (self.priority, self.style, self.checks)):
+            raise ValueError('偏好卡包含无效字符')
+        return self
 
 
 # 新建项目的请求体：第一次提交故事使用它。
@@ -16,6 +35,13 @@ class CreateProject(StrictModel):
     mode: Literal['direct', 'faithful', 'collaborative', 'free'] = 'collaborative'
     # 用户明确要求，例如时长、风格和不可更改的设定。
     constraints: str = Field(default='', max_length=3000)
+    knowledge: WriterKnowledge | None = None
+
+    @model_validator(mode='after')
+    def initial_scope(self):
+        if self.knowledge and (self.mode == 'direct' or self.knowledge.include_project):
+            raise ValueError('新建时仅协作或自由编剧可使用独立知识库，不能读取其他项目资料')
+        return self
 
 
 # 对一条审核问题的处理选择，不等于确认时接受问题现状。
@@ -36,6 +62,7 @@ class IssueDecision(StrictModel):
 
 # 人工暂停后的请求体：选择方向、修订、仅澄清或确认。
 class ResumeProject(StrictModel):
+    knowledge: WriterKnowledge | None = None
     # 正文版本号，不等于修订次数；用于历史保存及拒绝过期操作。
     version: int = Field(ge=1)
     # 本次人工暂停的编号；需与服务端当前暂停一致才能恢复。
@@ -53,6 +80,8 @@ class ResumeProject(StrictModel):
 
     @model_validator(mode='after')
     def check_feedback(self):
+        if self.action == 'confirm' and self.knowledge is not None:
+            raise ValueError('确认时不修改知识库或发起检索')
         if self.action in ('revise', 'clarify') and not self.feedback and not self.decisions:
             raise ValueError('修订需要明确填写补充内容或修改要求')
         if self.action == 'choose' and not self.direction_id:
@@ -171,6 +200,8 @@ class Review(StrictModel):
 
 # LangGraph 共享状态。TypedDict 仅描述类型，不提供 Pydantic 运行时校验；total=False 允许字段暂缺。
 class StoryState(TypedDict, total=False):
+    writer_history: list[dict]
+    writer_knowledge: dict | None
     # idea 想法/标题；fragment 片段；complete 完整故事，决定协作分支。
     input_kind: str
     # 候选创作方向；等待用户选择后才进入协作写稿。

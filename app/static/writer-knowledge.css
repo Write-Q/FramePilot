@@ -1,0 +1,16 @@
+.writer-kb { min-width:0; margin:14px 0; overflow-wrap:anywhere }
+.writer-kb [hidden], .writer-kb[hidden] { display:none!important }
+.writer-kb .wk-card { border:1px solid var(--fw-line); background:var(--fw-paper); border-radius:12px; padding:0 14px; margin:0 }
+.writer-kb .wk-card summary { cursor:pointer; padding:12px 0; color:var(--fw-ink); font-size:14px; font-weight:600 }
+.writer-kb .wk-card summary span { display:inline-block; margin-left:6px; padding:2px 8px; color:var(--fw-pri); background:var(--fw-soft); border-radius:8px; font-size:12px }
+.writer-kb .wk-card label { display:block; margin:10px 0; font-size:13px; color:var(--fw-ink) }
+.writer-kb .wk-card :is(textarea,select,input:not([type=checkbox])) { display:block; margin:4px 0 0; width:100%; max-width:100%; min-width:0; font-weight:400 }
+.writer-kb .wk-card :is(.wk-sources label,.wk-private) { display:flex; align-items:center; gap:9px; padding:8px 10px; margin:5px 0; border-radius:8px; background:var(--fw-hover); cursor:pointer }
+.writer-kb .wk-card label:has(input:checked) { background:var(--fw-soft); color:var(--fw-pri) }
+.writer-kb .wk-card input[type=checkbox] { flex:none; width:16px; height:16px; min-height:0; margin:0; padding:0; accent-color:var(--fw-pri) }
+.writer-kb .wk-card fieldset { min-width:0; padding:0; margin:0; border:none }
+.writer-kb .wk-card details { border:0; border-top:1px solid var(--fw-line); padding:0; margin:10px 0 0 }
+.writer-kb .wk-card :is(p,small) { font-size:13px; line-height:1.65; color:var(--fw-sub) }
+.writer-kb .wk-card blockquote { margin:6px 0; padding:6px 12px; white-space:pre-wrap; border-left:3px solid var(--fw-pri); background:var(--fw-soft) }
+.writer-kb .wk-card strong { display:block; margin-top:12px; font-size:13px }
+.writer-kb .wk-history:not(:empty) { padding-bottom:12px }

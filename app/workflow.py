@@ -7,6 +7,7 @@ from langgraph.types import interrupt
 from pydantic import ValidationError
 
 from app.domain import StoryState, Extraction, Revision, Review, StoryPlan, Brainstorm, DraftBody
+from app.writer_knowledge import updates, writer_payload
 from app.provider import ProviderError, StructuredOutputError
 from app.evidence_refs import EvidenceContract
 from app.revision_context import revision_context
@@ -23,6 +24,7 @@ def build_graph(provider, repo, checkpointer):
         call_id = repo.reserve_call(state['project_id'], task)
         payload = {key: state.get(key) for key in (
             'revision_instructions', 'outline', 'original_story', 'draft', 'mode', 'constraints', 'card', 'issues', 'feedback_history')}
+        payload.update(writer_payload(state, task))
         if validation_feedback:
             payload['validation_feedback'] = validation_feedback
         if task == 'review' and 'previous_draft' in state:
@@ -157,7 +159,8 @@ def build_graph(provider, repo, checkpointer):
                             'directions': state['directions'], 'actions': ['choose']})
         selected = next(option for option in state['directions'] if option['id'] == answer['direction_id'])
         feedback = '采用故事方向：' + selected['outline'] + '\n补充要求：' + answer['feedback']
-        return {'outline': selected['outline'], 'version': state['version'] + 1,
+        return {**updates(state, answer.get('writer_snapshot')),
+                'outline': selected['outline'], 'version': state['version'] + 1,
                 'feedback_history': [*state['feedback_history'], feedback],
                 'decision_history': [*state.get('decision_history', []), {'version': state['version'], 'action': 'choose', 'direction': selected, 'feedback': answer['feedback']}],
                 'status': 'running'}
@@ -262,7 +265,8 @@ def build_graph(provider, repo, checkpointer):
         if answer['action'] == 'confirm':
             return {'status': 'confirmed', 'next_step': 'end', 'stop_reason': '当前版本已由用户确认。',
                     'accepted_issue_ids': answer['accepted_issue_ids']}
-        return {'feedback_history': [*state['feedback_history'], answer['feedback']],
+        return {**updates(state, answer.get('writer_snapshot')),
+                'feedback_history': [*state['feedback_history'], answer['feedback']],
                 'revision_instructions': answer.get('revision_instructions', []),
                 'protected_issues': answer.get('protected_issues', []),
                 'decision_history': [*state.get('decision_history', []), {'version': state['version'], 'action': answer['action'], 'feedback': answer['feedback'], 'decisions': answer.get('revision_instructions', [])}],

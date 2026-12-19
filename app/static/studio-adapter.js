@@ -40,7 +40,7 @@
 
     const row=direct.find(n=>n.classList&&n.classList.contains('row'));
     if(row){row.classList.add('writer-doc-head');doc.append(row);}
-    for(const id of ['summary','directions-panel']){const node=$(id);if(node)doc.append(node);}
+    for(const id of ['summary','writer-knowledge','directions-panel']){const node=$(id);if(node)doc.append(node);}
     const script=$('draft')?.closest('details');
     if(script)doc.append(script);
     const issues=$('issues');

@@ -5,15 +5,18 @@ from psycopg_pool import ConnectionPool
 from threading import Lock
 from uuid import UUID, uuid4
 
+from fastapi import HTTPException
 from langgraph.checkpoint.postgres import PostgresSaver
 from app.database import database_url, checkpoint_conninfo
 from langgraph.types import Command
 
+from app.data_agent import ProjectRetrieval
 from app.decisions import resolve_decisions
 from app.events import emit
 from app.provider import ProviderError
 from app.storage import Repository, BudgetExceeded
 from app.workflow import build_graph
+from app.writer_knowledge import snapshot, updates
 
 
 class Conflict(ValueError):
@@ -21,7 +24,8 @@ class Conflict(ValueError):
 
 
 class StoryService:
-    def __init__(self, db_url, provider, max_calls=10):
+    def __init__(self, db_url, provider, max_calls=10, *, retrieval=None):
+        self.retrieval = retrieval or ProjectRetrieval()
         value = database_url(db_url).render_as_string(hide_password=False)
         self._resources = ExitStack()
         try:
@@ -90,6 +94,12 @@ class StoryService:
         self.repo.save(project_id, state, pending)
         return self.repo.get(project_id)
 
+    def _knowledge(self, state, request, answer):
+        try:
+            return snapshot(self.repo.engine, self.retrieval, state, request.knowledge, answer)
+        except HTTPException as exc:
+            raise Conflict(f'编剧资料读取失败，尚未调用编剧模型。{exc.detail}') from None
+
     # 创建初始状态；direct 只保存原稿，其余模式启动工作流。
     def create(self, request, *, project_id=None):
         # Trusted internal reservation only; the public CreateProject schema has no ID.
@@ -113,6 +123,8 @@ class StoryService:
                      'reviewed_version': 0, 'revision_count': 0, 'card': {}, 'issues': [],
                      'review_history': [], 'feedback_history': [], 'accepted_issue_ids': [],
                      'status': 'running', 'stop_reason': '', 'error': ''}
+            if request.knowledge:
+                state.update(updates(state, self._knowledge(state, request, {})))
             self.repo.create(project_id, state, self.max_calls)
             if request.mode == 'direct':
                 state.update(status='ready_for_production', stop_reason='原稿已保留，未进行故事审核。可导出交接文件；视频平台尚未接入。')
@@ -133,13 +145,19 @@ class StoryService:
             state, pending = current['state'], current['interrupt']
             if not pending or pending['id'] != request.interrupt_id or state['version'] != request.version:
                 raise Conflict('当前版本或等待确认编号已变化，请刷新后重试。')
-            answer = request.model_dump()
+            answer = request.model_dump(exclude={'knowledge'})
+
+            def proceed():
+                if request.action != 'confirm':
+                    answer['writer_snapshot'] = self._knowledge(state, request, answer)
+                return self._run(project_id, Command(resume=answer))
+
             if state['status'] == 'awaiting_direction':
                 if request.action != 'choose' or request.direction_id not in {d['id'] for d in state.get('directions', [])}:
                     raise Conflict('请选择当前列出的故事方向。')
                 if current['calls_used'] + 2 > current['max_calls']:
                     raise Conflict('剩余额度不足以编写并审核。')
-                return self._run(project_id, Command(resume=answer))
+                return proceed()
             if request.action == 'choose':
                 raise Conflict('当前不在选择故事方向阶段。')
             if request.decisions and state['mode'] != 'collaborative':
@@ -158,7 +176,7 @@ class StoryService:
             if request.action == 'clarify':
                 if current['calls_used'] + 1 > current['max_calls']:
                     raise Conflict('剩余额度不足以重新审核。')
-                return self._run(project_id, Command(resume=answer))
+                return proceed()
             if request.action == 'revise':
                 if state['revision_count'] >= 3:
                     raise Conflict('已达到项目累计 3 轮修订上限；请导出草稿后重新规划。')
@@ -174,7 +192,7 @@ class StoryService:
                 known = {i['id'] for i in state['issues']}
                 if set(request.accepted_issue_ids) != known:
                     raise Conflict('请显式接受当前全部建议性问题，或先修订。')
-            return self._run(project_id, Command(resume=answer))
+            return proceed()
         finally:
             self.operation_lock.release()
 

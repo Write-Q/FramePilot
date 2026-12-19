@@ -15,12 +15,70 @@ before(async () => {
 });
 after(async () => { await browser?.close(); });
 
+test('编剧原按钮直接带入选库和偏好，项目内可清空，原稿不读库',async()=>{
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  page.setDefaultTimeout(9000);
+  const errors=[], submissions=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('request',r=>{
+    if(r.method()==='POST'&&r.url().endsWith('/stream'))submissions.push(r.postDataJSON());
+  });
+  try{
+    await page.goto(base);
+    const workspace=page.getByRole('button',{name:'工作区',exact:true});
+    if(await workspace.isVisible())await workspace.click();
+    if(!await page.locator('#story').isVisible())await page.getByText('创作输入与项目切换',{exact:true}).click();
+    const start=page.locator('#knowledge-start');
+    await page.locator('#mode').selectOption('direct');
+    assert.equal(await start.isVisible(),false);
+    await page.locator('#mode').selectOption('collaborative');
+    await start.locator('.wk-card>summary').click();
+    await start.locator('.wk-manage>summary').click();
+    await start.locator('.wk-name').fill('道具资料');
+    await start.locator('.wk-name').press('Enter');
+    await start.locator('.wk-create').click();
+    await start.locator('.wk-result').filter({hasText:'已创建'}).waitFor();
+    await start.locator('.wk-title').fill('钥匙清单');
+    await start.locator('.wk-body').fill('钥匙是铜制的。');
+    await start.locator('.wk-import').click();
+    await start.locator('.wk-result').filter({hasText:'已保存'}).waitFor();
+    assert.equal(submissions.length,0);
+    await start.locator('.wk-sources input').check();
+    await start.locator('.wk-priority').fill('钥匙');
+    await start.locator('.wk-checks').fill('检查钥匙数量');
+    await page.locator('#story').fill(story);
+    await page.locator('#create-form button[type=submit]').click();
+    await page.locator('.issue-choice').waitFor();
+    assert.equal(submissions.length,1);
+    assert.equal(submissions[0].knowledge.library_ids.length,1);
+    assert.equal(submissions[0].knowledge.checks,'检查钥匙数量');
+    assert.equal(await start.locator('.wk-sources input:checked').count(),0);
+    const current=page.locator('#writer-knowledge');
+    await current.locator('.wk-card>summary').click();
+    await current.locator('.wk-sources input:checked').waitFor();
+    await current.locator('.wk-history summary').click();
+    assert.equal(await current.locator('blockquote').innerText(),'钥匙是铜制的。');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await current.locator('.wk-sources input').uncheck();
+    assert.equal(await page.evaluate(()=>window.FramePilotWorkspace.getContext().workspace_dirty),true);
+    await refresh(page);
+    assert.equal(await current.locator('.wk-sources input').isChecked(),false);
+    await current.locator('.wk-checks').fill('');
+    await current.locator('.wk-priority').fill('');
+    await page.locator('#feedback').fill('保留铜钥匙');
+    await Promise.all([page.waitForResponse(r=>r.url().endsWith('/resume/stream')),page.locator('#clarify').click()]);
+    await current.locator('.wk-card>summary').filter({hasText:'未启用'}).waitFor();
+    assert.deepEqual(submissions[1].knowledge,{});
+    assert.deepEqual(errors,[]);
+  }finally{await page.close();}
+});
+
 async function create(page, input=story) {
   const workspace=page.getByRole('button',{name:'工作区',exact:true});
   if(await workspace.isVisible())await workspace.click();
   if(!await page.locator('#story').isVisible())await page.getByText('创作输入与项目切换',{exact:true}).click();
   await page.locator('#story').fill(input);
-  await page.locator('#create-form button').click();
+  await page.locator('#create-form button[type=submit]').click();
   await page.locator('.issue-choice').waitFor();
   return page.locator('#project-id').inputValue();
 }

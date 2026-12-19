@@ -63,6 +63,7 @@ def test_snapshot_has_saved_state_bounded_and_safe_profile(setup):
 
 
 @pytest.mark.parametrize('kind,params', [('writer_confirm', {}), ('run_code', {'code': 'x'}),
+    ('writer_revise', {'feedback': '补充', 'knowledge': {'include_project': True}}),
     ('writer_revise', {'feedback': '补充', 'arbitrary_url': 'https://evil.test'})])
 def test_closed_actions_reject_unknown_kind_and_fields(setup, kind, params):
     actions, _, _, project = setup

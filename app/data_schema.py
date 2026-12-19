@@ -3,9 +3,14 @@ import sqlalchemy as sa
 
 
 def register_data(metadata):
+    libraries = sa.Table('fp_data_libraries', metadata,
+        sa.Column('id', sa.UUID, primary_key=True),
+        sa.Column('name', sa.String(80), nullable=False, unique=True))
     versions = sa.Table('fp_data_versions', metadata,
         sa.Column('id', sa.UUID, primary_key=True),
-        sa.Column('project_id', sa.String(64), nullable=False),
+        sa.Column('project_id', sa.String(64)),
+        sa.Column('library_id', sa.UUID, sa.ForeignKey(libraries.c.id, name='fk_data_library')),
+        sa.CheckConstraint('(project_id IS NULL) <> (library_id IS NULL)', name='ck_data_owner'),
         sa.Column('title', sa.String(160), nullable=False),
         sa.Column('version', sa.Integer, nullable=False),
         sa.Column('body', sa.Text, nullable=False),
@@ -13,6 +18,7 @@ def register_data(metadata):
         sa.Column('chunk_size', sa.Integer, nullable=False),
         sa.Column('overlap', sa.Integer, nullable=False),
         sa.UniqueConstraint('project_id', 'title', 'version'),
+        sa.UniqueConstraint('library_id', 'title', 'version', name='uq_data_library_version'),
         sa.CheckConstraint('version > 0'),
         sa.CheckConstraint('overlap >= 0 AND overlap < chunk_size', name='ck_data_window'))
     chunks = sa.Table('fp_data_chunks', metadata,
@@ -38,4 +44,4 @@ def register_data(metadata):
         sa.Column('ordinal', sa.Integer, primary_key=True),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.ForeignKeyConstraint(['version_id', 'ordinal'], [chunks.c.version_id, chunks.c.ordinal]))
-    return dict(versions=versions, chunks=chunks, embeddings=embeddings, pins=pins)
+    return dict(libraries=libraries, versions=versions, chunks=chunks, embeddings=embeddings, pins=pins)

@@ -10,7 +10,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_deepseek import ChatDeepSeek
 from openai import APIConnectionError, APIStatusError, LengthFinishReasonError, ContentFilterFinishReasonError
 
-from app.prompts import COMMON, TASKS, REFERENCE_PROTOCOL
+from app.prompts import COMMON, TASKS, REFERENCE_PROTOCOL, KNOWLEDGE_PROTOCOL
 from app.events import emit, progress_sink
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,6 +58,8 @@ class DeepSeekProvider:
         if not self.key:
             raise ProviderError('未找到 DEEPSEEK_API_KEY，请设置环境变量或本地 .env。')
         protocol = REFERENCE_PROTOCOL if 'evidence_catalog' in payload else ''
+        if 'project_evidence' in payload:
+            protocol += KNOWLEDGE_PROTOCOL
         instructions = COMMON + TASKS[task] + protocol + '\nJSON Schema:\n' + json.dumps(schema, ensure_ascii=False)
         # JSON mode 的 schema 通过提示词传递；业务层仍负责 Pydantic 和证据校验。
         structured_model = self.chat_model.with_structured_output(

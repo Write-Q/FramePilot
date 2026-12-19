@@ -168,6 +168,9 @@ class AssistantActions:
         # Exact existing JSON schema, including nested definitions; the routing fields
         # remain local IDs rather than URLs or filesystem paths.
         schema['properties'] = dict(schema['properties'])
+        if kind.startswith('writer_'):
+            schema['properties'].pop('knowledge', None)
+            schema.get('$defs', {}).pop('WriterKnowledge', None)
         fields = list(schema['properties'])
         if kind in BOARD_KINDS:
             fields.insert(0, 'storyboard_id')
@@ -199,6 +202,8 @@ class AssistantActions:
         params = deepcopy(proposal_dict.get('params', {}))
         if not isinstance(params, dict):
             raise ValueError('动作参数必须为对象')
+        if kind.startswith('writer_') and 'knowledge' in params:
+            raise ValueError('请在编剧工作台自行选择知识库')
         reason, execution_model = '', None
         board = snapshot.get('board')
         state = snapshot.get('project', {}).get('state', {})
@@ -324,6 +329,8 @@ class AssistantActions:
         except ValidationError:
             raise ValueError('动作参数未通过现有业务契约校验') from None
         normalized = validated.model_dump(mode='json')
+        if kind.startswith('writer_'):
+            normalized.pop('knowledge', None)
         if kind in BOARD_KINDS:
             normalized['storyboard_id'] = params['storyboard_id']
         if kind in RUN_KINDS:
