@@ -24,6 +24,10 @@ def choose_effort(config, effort):
 
 def request_identity(request):
     data = request.model_dump(mode='json')
+    if data.get('knowledge_mode') == 'manual':
+        data.pop('knowledge_mode')
+    if data.get('use_generation_knowledge') is False:
+        data.pop('use_generation_knowledge')
     if data.get('data_refs') == []:
         data.pop('data_refs')
     # 旧客户端/旧运行未含此默认字段，保留原幂等指纹，避免升级后复发旧调用。

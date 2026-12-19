@@ -6,6 +6,7 @@ from app.production.contracts import Contract, ProfileRef, EffortChoice
 
 
 class ReviewRequest(Contract):
+    use_generation_knowledge: bool = Field(default=False, strict=True)
     expected_version: int = Field(ge=1, strict=True)
     profile: ProfileRef
     idempotency_key: str = Field(pattern=r'^[A-Za-z0-9_-]{16,64}$')

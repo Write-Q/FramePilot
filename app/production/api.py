@@ -54,7 +54,7 @@ class PrivateValidationRoute(APIRoute):
         return sanitized
 
 
-def install_production(app, configured_database_url=None, storyboard_provider=None, review_provider=None):
+def install_production(app, configured_database_url=None, storyboard_provider=None, review_provider=None, *, retrieval=None):
     router = APIRouter(prefix='/api/production', tags=['制作底座'], route_class=PrivateValidationRoute)
     lock = RLock()
 
@@ -79,7 +79,7 @@ def install_production(app, configured_database_url=None, storyboard_provider=No
             raise HTTPException(503, '制作数据访问失败，请检查数据库与显式迁移状态') from None
 
     def generator(service):
-        return StoryboardGenerator(service, storyboard_provider)
+        return StoryboardGenerator(service, storyboard_provider, retrieval=retrieval)
 
     @router.post('/projects/{project_id}/storyboards/{storyboard_id}/review-runs', status_code=201,
                  summary='显式请求一次文字分镜审核，不改稿、不确认、不代表影像质量通过')

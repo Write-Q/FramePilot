@@ -161,7 +161,7 @@ def create_app(*, database_url=None, provider=None, storyboard_provider=None, re
     from app.game.api import install_game
     install_game(app, database_url)
     from app.production.api import install_production
-    install_production(app, database_url, storyboard_provider, review_provider)
+    install_production(app, database_url, storyboard_provider, review_provider, retrieval=retrieval)
     from app.assistant_api import install_assistant
     install_assistant(app, database_url, assistant_provider, storyboard_provider, review_provider)
     return app

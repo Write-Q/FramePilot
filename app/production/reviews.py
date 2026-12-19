@@ -99,11 +99,19 @@ class StoryboardReviewer:
             if config.purpose != 'review' or config.adapter != 'openai_chat':
                 raise InvalidProduction('文字分镜审核请选择用途为 review、适配器为 openai_chat 的配置')
             config = choose_effort(config, request.reasoning_effort)
-            packet = build_review_packet(source['body'], state.get('card', {}), state.get('constraints', ''), board['content'])
+            origin = board.get('provenance') or {}
+            knowledge = origin.get('knowledge') if request.use_generation_knowledge else None
+            if request.use_generation_knowledge and not knowledge:
+                raise ProductionConflict('当前方案没有生成时的知识库快照，请关闭复用后再审核')
+            citations = origin.get('project_evidence', []) if knowledge else []
+            packet = build_review_packet(source['body'], state.get('card', {}), state.get('constraints', ''),
+                                         board['content'], knowledge=knowledge, citations=citations)
             identity = uuid4().hex
             manifest = packet['manifest'] | execution_manifest(config) | {'request': request_identity(request),
                 'source_sha256': digest(source['body']), 'context_sha256': context_digest(state),
                 'board_sha256': digest(board['content']), 'storyboard_id': series}
+            if knowledge:
+                manifest.update(knowledge=knowledge, project_evidence=citations, generation_run_id=origin['run_id'])
             conn.execute(table.insert().values(id=identity, project_id=project,
                 idempotency_key=request.idempotency_key, request_sha256=fingerprint,
                 source_version_id=source['id'], storyboard_version_id=board['version_id'],

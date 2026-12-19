@@ -205,6 +205,7 @@ class DataCitation(Contract):
 
 
 class GenerateStoryboard(Contract):
+    knowledge_mode: Literal['manual', 'writer', 'project'] = 'manual'
     data_refs: list[DataCitation] = Field(default_factory=list, max_length=5)
 
     @field_validator('data_refs')

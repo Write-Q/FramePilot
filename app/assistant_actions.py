@@ -171,6 +171,8 @@ class AssistantActions:
         if kind.startswith('writer_'):
             schema['properties'].pop('knowledge', None)
             schema.get('$defs', {}).pop('WriterKnowledge', None)
+        schema['properties'].pop('knowledge_mode', None)
+        schema['properties'].pop('use_generation_knowledge', None)
         fields = list(schema['properties'])
         if kind in BOARD_KINDS:
             fields.insert(0, 'storyboard_id')
@@ -204,6 +206,9 @@ class AssistantActions:
             raise ValueError('动作参数必须为对象')
         if kind.startswith('writer_') and 'knowledge' in params:
             raise ValueError('请在编剧工作台自行选择知识库')
+        if kind in ('storyboard_generate', 'storyboard_review') and (
+                'knowledge_mode' in params or 'use_generation_knowledge' in params):
+            raise ValueError('请在分镜工作台自行选择资料范围')
         reason, execution_model = '', None
         board = snapshot.get('board')
         state = snapshot.get('project', {}).get('state', {})
@@ -329,6 +334,8 @@ class AssistantActions:
         except ValidationError:
             raise ValueError('动作参数未通过现有业务契约校验') from None
         normalized = validated.model_dump(mode='json')
+        normalized.pop('knowledge_mode', None)
+        normalized.pop('use_generation_knowledge', None)
         if kind.startswith('writer_'):
             normalized.pop('knowledge', None)
         if kind in BOARD_KINDS:

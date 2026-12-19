@@ -6,6 +6,8 @@ from pydantic import ValidationError
 
 from app.models import domain_tables as domain, production_tables as tables
 from app.data_pins import resolve
+from app.data_agent import ProjectRetrieval
+from app.production.knowledge import catalog, input_digest, retrieve_board, selection_for
 from app.production.chat import ChatPlanner, PlannerError
 from app.production.contracts import CreateStoryboard, ModelConfig, StoryboardContent
 from app.production.planning import build_packet, digest, review_board
@@ -23,7 +25,8 @@ ERRORS = {'invalid_output': '模型输出未通过分镜结构或来源校验，
 
 
 class StoryboardGenerator:
-    def __init__(self, store, provider=None):
+    def __init__(self, store, provider=None, *, retrieval=None):
+        self.retrieval = retrieval
         self.store = store
         self.provider = provider or ChatPlanner()
 
@@ -63,44 +66,77 @@ class StoryboardGenerator:
                     status='abandoned', error_code='interrupted', finished_at=sa.func.now()))
             return self._read(conn, project, identity)
 
+    def _check_request(self, conn, project, request, fingerprint):
+        table = tables['runs']
+        self.store._project(conn, project, lock=True)
+        existing = conn.execute(sa.select(table).where(table.c.project_id == project,
+                   table.c.idempotency_key == request.idempotency_key)).mappings().first()
+        if existing:
+            if existing['request_sha256'] != fingerprint:
+                raise ProductionConflict('幂等键已用于不同参数，请刷新运行记录后明确发起新请求')
+            return self._read(conn, project, existing['id'])
+        if conn.execute(sa.select(table.c.id).where(table.c.project_id == project, table.c.status == 'running')).first():
+            raise ProductionConflict('项目已有运行中的分镜请求，请刷新记录或明确标记中断')
+        used = conn.execute(sa.select(sa.func.count()).select_from(table).where(table.c.project_id == project)).scalar_one()
+        if used >= MAX_RUNS:
+            raise ProductionConflict('已达到项目累计十次分镜请求上限（与编剧额度分别计算）')
+
+    def _inputs(self, conn, project, request):
+        source, state = self.store._source(conn, project, request.source_version)
+        profile = self.store._profile(conn, request.profile.profile_id, request.profile.version)
+        config = ModelConfig.model_validate(profile['config'])
+        if config.purpose != 'text' or config.adapter != 'openai_chat':
+            raise InvalidProduction('分镜生成请选择用途为text、适配器为openai_chat的模型配置')
+        config = choose_effort(config, request.reasoning_effort)
+        citations = []
+        if request.data_refs:
+            if not conn.scalar(sa.text("SELECT to_regclass('fp_data_pins') IS NOT NULL")):
+                raise ProductionConflict('创作依据需要升级到 0017')
+            try:
+                citations = resolve(conn, project, request.data_refs)
+            except KeyError:
+                raise ProductionConflict('资料已更新或未加入本项目，请重新选择') from None
+            except ValueError:
+                raise InvalidProduction('所选原文合计不得超过 3000 字') from None
+        return source, state, config, citations
+
     def generate(self, project, request):
         table = tables['runs']
         fingerprint = digest(request_identity(request))
+        knowledge = None
+        if request.knowledge_mode != 'manual':
+            service = self.retrieval or ProjectRetrieval()
+            with self.store.engine.begin() as conn:
+                existing = self._check_request(conn, project, request, fingerprint)
+                if existing:
+                    return existing
+                source, state, config, manual = self._inputs(conn, project, request)
+                selection, scopes = selection_for(project, state, request.knowledge_mode)
+                versions = catalog(conn, service, scopes)
+                before = input_digest(source, state, config, manual, selection, versions)
+            # Embedding can wait on a separate service. Never hold a project lock here.
+            combined, knowledge = retrieve_board(service, self.store.engine, selection, scopes, versions,
+                                                source, state, request, manual)
+
         with self.store.engine.begin() as conn:
-            self.store._project(conn, project, lock=True)
-            existing = conn.execute(sa.select(table).where(table.c.project_id == project,
-                       table.c.idempotency_key == request.idempotency_key)).mappings().first()
+            existing = self._check_request(conn, project, request, fingerprint)
             if existing:
-                if existing['request_sha256'] != fingerprint:
-                    raise ProductionConflict('幂等键已用于不同参数，请刷新运行记录后明确发起新请求')
-                return self._read(conn, project, existing['id'])
-            if conn.execute(sa.select(table.c.id).where(table.c.project_id == project, table.c.status == 'running')).first():
-                raise ProductionConflict('项目已有运行中的分镜请求，请刷新记录或明确标记中断')
-            used = conn.execute(sa.select(sa.func.count()).select_from(table).where(table.c.project_id == project)).scalar_one()
-            if used >= MAX_RUNS:
-                raise ProductionConflict('已达到项目累计十次分镜请求上限（与编剧额度分别计算）')
-            source, state = self.store._source(conn, project, request.source_version)
-            profile = self.store._profile(conn, request.profile.profile_id, request.profile.version)
-            config = ModelConfig.model_validate(profile['config'])
-            if config.purpose != 'text' or config.adapter != 'openai_chat':
-                raise InvalidProduction('分镜生成请选择用途为text、适配器为openai_chat的模型配置')
-            config = choose_effort(config, request.reasoning_effort)
-            citations = []
-            if request.data_refs:
-                if not conn.scalar(sa.text("SELECT to_regclass('fp_data_pins') IS NOT NULL")):
-                    raise ProductionConflict('创作依据需要升级到 0017')
-                try:
-                    citations = resolve(conn, project, request.data_refs)
-                except KeyError:
-                    raise ProductionConflict('资料已更新或未加入本项目，请重新选择') from None
-                except ValueError:
-                    raise InvalidProduction('所选原文合计不得超过 3000 字') from None
+                return existing
+            source, state, config, citations = self._inputs(conn, project, request)
+            if knowledge:
+                selection, scopes = selection_for(project, state, request.knowledge_mode)
+                versions = catalog(conn, service, scopes, lock=True)
+                if input_digest(source, state, config, citations, selection, versions) != before:
+                    raise ProductionConflict('检索期间资料或创作要求已变化，请刷新后重新生成')
+                citations = combined
             packet = build_packet(source['body'], state.get('card', {}), state.get('constraints', ''),
-                                  request, citations=citations)
+                                  request, citations=citations, knowledge=knowledge)
             identity = uuid4().hex
             manifest = packet['manifest'] | execution_manifest(config) | {'request': request_identity(request),
                         'source_sha256': digest(source['body']), 'source_version_id': source['id'],
                         'context_sha256': digest({'card': state.get('card', {}), 'constraints': state.get('constraints', '')})}
+            if knowledge:
+                manifest['knowledge'] = knowledge
             if citations:
                 manifest["project_evidence"] = citations
             conn.execute(table.insert().values(id=identity, project_id=project,
